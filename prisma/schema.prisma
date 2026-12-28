@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Setting {
+  id              Int     @id @default(1)
+  salonName       String  @default("Bella Uñas")
+  tagline         String  @default("Nail studio")
+  welcome         String  @default("Agenda tu cita en menos de un minuto.")
+  address         String  @default("")
+  whatsapp        String  @default("")
+  payInfo         String  @default("")
+  primaryColor    String  @default("#B76E79")
+  accentColor     String  @default("#C9A27A")
+  bgColor         String  @default("#FBF6F3")
+  inkColor        String  @default("#3B2F30")
+  minNoticeHours  Int     @default(2)
+  maxAdvanceDays  Int     @default(45)
+  slotStepMin     Int     @default(30)
+  cancelLimitHrs  Int     @default(12)
+  closeOnHolidays Boolean @default(true)
+
+  // Landing page
+  logoImage       String  @default("") // logo que va sobre la portada
+  heroLightText   Boolean @default(true) // true: texto blanco (fondo oscuro); false: texto oscuro (fondo claro)
+  heroImage       String  @default("")
+  heroTitle       String  @default("Uñas que hablan por ti")
+  ctaText         String  @default("Reservar mi cita")
+  promoText       String  @default("")
+  aboutTitle      String  @default("Sobre nosotras")
+  aboutText       String  @default("")
+  aboutImage      String  @default("")
+  instagram       String  @default("")
+  tiktok          String  @default("")
+  mapsUrl         String  @default("")
+}
+
+model GalleryImage {
+  id        Int    @id @default(autoincrement())
+  url       String
+  caption   String @default("")
+  sortOrder Int    @default(0)
+}
+
+model Testimonial {
+  id        Int     @id @default(autoincrement())
+  name      String
+  text      String
+  rating    Int     @default(5)
+  active    Boolean @default(true)
+  sortOrder Int     @default(0)
+}
+
+model Service {
+  id          Int           @id @default(autoincrement())
+  name        String
+  description String        @default("")
+  durationMin Int
+  price       Int           @default(0)
+  image       String        @default("")
+  active      Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  appointments Appointment[]
+}
+
+model WorkDay {
+  weekday Int     @id // 0 = domingo ... 6 = sábado
+  isOpen  Boolean @default(true)
+  start   String  @default("09:00")
+  end     String  @default("18:00")
+}
+
+model Break {
+  id      Int     @id @default(autoincrement())
+  weekday Int? // null = todos los días
+  start   String
+  end     String
+  label   String  @default("Descanso")
+}
+
+// Bloqueos: día completo o por horas, de una fecha a otra (vacaciones, citas médicas, etc.)
+model Closure {
+  id        Int     @id @default(autoincrement())
+  startDate String // YYYY-MM-DD
+  endDate   String // YYYY-MM-DD
+  startMin  Int? // null = todo el día
+  endMin    Int?
+  reason    String  @default("")
+}
+
+// Para abrir un festivo específico
+model HolidayOverride {
+  date String @id // YYYY-MM-DD
+}
+
+model Appointment {
+  id          Int      @id @default(autoincrement())
+  token       String   @unique
+  serviceId   Int?
+  service     Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceName String
+  price       Int      @default(0)
+  start       DateTime
+  end         DateTime
+  clientName  String
+  phone       String
+  notes       String   @default("")
+  status      String   @default("PENDING") // PENDING, CONFIRMED, CANCELLED, NOSHOW, DONE
+  reminderSent Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([start])
+  @@index([phone])
+}

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9B6B4"/>
+      <stop offset=".45" stop-color="#DAD6D3"/>
+      <stop offset="1" stop-color="#F6F3F0"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <g filter="url(#blur)">
+    <rect x="620" y="-200" width="220" height="1500" fill="url(#beam)" transform="rotate(14 730 540)"/>
+    <rect x="1040" y="-200" width="140" height="1500" fill="url(#beam)" opacity=".7" transform="rotate(14 1110 540)"/>
+    <rect x="300" y="-200" width="90" height="1500" fill="url(#beam)" opacity=".45" transform="rotate(14 345 540)"/>
+    <circle cx="1500" cy="860" r="520" fill="url(#glow)"/>
+  </g>
+  </svg>
