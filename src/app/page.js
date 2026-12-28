@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, MapPin, MessageCircle, Sparkles, Star, UserRound } from "lucide-react";
+import { CalendarDays, Clock, MapPin, MessageCircle, Sparkles, Star, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSettings, waLink } from "@/lib/settings";
 import { WEEKDAYS, formatDuration, formatMoney, formatTime, hhmmToMin } from "@/lib/time";
@@ -41,7 +41,7 @@ export default async function Home() {
     getSettings(),
     prisma.service.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
     prisma.galleryImage.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
-    prisma.testimonial.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
+    prisma.testimonial.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] }),
     prisma.workDay.findMany(),
   ]);
   const lines = scheduleLines(days);
@@ -156,6 +156,36 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Cómo reservar */}
+      <section className="mx-auto max-w-md px-5 pt-14 md:max-w-6xl md:px-8 md:pt-24">
+        <SectionTitle kicker="Así de fácil" title="Reserva en 3 pasos" />
+        <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
+          {[
+            [Sparkles, "Elige tu servicio", "Mira precios y duración antes de reservar."],
+            [CalendarDays, "Escoge día y hora", "Solo verás los horarios que de verdad están libres."],
+            [MessageCircle, "Confirma por WhatsApp", s.payInfo ? "Envía el comprobante del abono y listo." : "Te confirmamos y te recordamos tu cita."],
+          ].map(([Icon, title, text], i) => (
+            <li key={title} className="card flex items-start gap-4 md:flex-col md:items-center md:p-8 md:text-center">
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Icon className="h-5 w-5" />
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white">
+                  {i + 1}
+                </span>
+              </span>
+              <span>
+                <span className="block font-semibold">{title}</span>
+                <span className="mt-0.5 block text-sm text-ink/60">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 hidden justify-center md:flex">
+          <Button asChild size="lg">
+            <Link href="/reservar">{s.ctaText}</Link>
+          </Button>
+        </div>
+      </section>
+
       {/* Galería */}
       {gallery.length > 0 && (
         <section id="galeria" className="mx-auto max-w-md px-5 pt-14 md:max-w-6xl md:px-8 md:pt-24">
@@ -188,7 +218,7 @@ export default async function Home() {
                   ))}
                 </div>
                 <p className="mt-2 text-sm text-ink/80">“{t.text}”</p>
-                <p className="mt-3 text-sm font-semibold text-primary">{t.name}</p>
+                <p className="mt-3 text-sm font-semibold text-primary">{t.name?.trim() || `Clienta de ${s.salonName}`}</p>
               </div>
             ))}
           </div>
@@ -273,8 +303,12 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="mx-auto mt-12 max-w-md px-5 text-center text-xs text-ink/40 md:max-w-6xl md:py-10">
-        © {new Date().getFullYear()} {s.salonName}
+      <footer className="mx-auto mt-12 max-w-md space-y-2 px-5 text-center text-xs text-ink/40 md:max-w-6xl md:py-10">
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+          <Link href="/terminos" className="underline-offset-2 hover:text-primary hover:underline">Términos y condiciones</Link>
+          <Link href="/privacidad" className="underline-offset-2 hover:text-primary hover:underline">Política de datos personales</Link>
+        </nav>
+        <p>© {new Date().getFullYear()} {s.salonName}</p>
       </footer>
 
       {/* Barra fija */}

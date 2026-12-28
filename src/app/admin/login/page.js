@@ -1,24 +1,27 @@
-"use client";
+import Link from "next/link";
+import { darkLogo, getSettings } from "@/lib/settings";
+import LoginForm from "./LoginForm";
 
-import { useFormState } from "react-dom";
-import { login } from "../actions";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { SubmitButton } from "@/components/submit-button";
+export const dynamic = "force-dynamic";
 
-export default function LoginPage() {
-  const [state, action] = useFormState(login, null);
+export default async function LoginPage() {
+  const s = await getSettings();
+  const logo = darkLogo(s);
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-5">
-      <h1 className="text-center font-serif text-3xl text-primary">Panel del salón</h1>
-      <form action={action} className="card mt-6 space-y-4">
-        <div>
-          <Label htmlFor="password">Clave</Label>
-          <Input id="password" name="password" type="password" required autoFocus />
-        </div>
-        {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
-        <SubmitButton className="w-full" pendingText="Entrando…">Entrar</SubmitButton>
-      </form>
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-5 py-10">
+      <div className="text-center">
+        {logo ? (
+          <img src={logo} alt={s.salonName} className="mx-auto h-16 w-auto" />
+        ) : (
+          <p className="font-serif text-3xl text-primary">{s.salonName}</p>
+        )}
+        <h1 className="mt-6 font-serif text-2xl">Panel de administración</h1>
+        <p className="mt-1 text-sm text-ink/60">Ingresa tu clave para ver la agenda.</p>
+      </div>
+      <LoginForm />
+      <Link href="/" className="mt-6 text-center text-sm font-semibold text-primary underline-offset-2 hover:underline">
+        ← Volver a la página
+      </Link>
     </main>
   );
 }

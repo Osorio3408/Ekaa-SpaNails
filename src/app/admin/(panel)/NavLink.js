@@ -13,14 +13,15 @@ const items = [
   { href: "/admin/ajustes", label: "Ajustes", Icon: Settings },
 ];
 
-export default function NavBar() {
+export default function NavBar({ logo, salonName }) {
   const path = usePathname();
   const isActive = (href) => (href === "/admin" ? path === "/admin" || path.startsWith("/admin/citas") : path.startsWith(href));
   return (
     <>
       {/* Escritorio: barra lateral */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-primary/10 bg-white/70 p-5 md:flex">
-        <p className="font-serif text-2xl text-primary">Panel del salón</p>
+        {logo ? <img src={logo} alt={salonName} className="h-10 w-auto self-start" /> : <p className="font-serif text-2xl text-primary">{salonName}</p>}
+        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-ink/40">Panel</p>
         <ul className="mt-6 space-y-1">
           {items.map(({ href, label, Icon }) => (
             <li key={href}>
@@ -50,9 +51,12 @@ export default function NavBar() {
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold transition-colors ${active ? "text-primary" : "text-ink/45"}`}
+                aria-current={active ? "page" : undefined}
+                className={`flex flex-col items-center gap-0.5 py-1.5 text-[10.5px] font-semibold transition-colors ${active ? "text-primary" : "text-ink/45"}`}
               >
-                <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary/10" : ""}`}>
+                  <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
+                </span>
                 {label}
               </Link>
             </li>

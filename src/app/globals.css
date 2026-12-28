@@ -18,26 +18,48 @@ body {
   overflow-x: clip; /* evita desplazamiento lateral en celulares */
 }
 
+/* Los campos de fecha y hora del celular (sobre todo iPhone) traen un ancho mínimo propio
+   y se salen de su contenedor. Esto los deja encogerse al espacio disponible. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* Contorno visible al navegar con teclado (no aparece al tocar con el dedo) */
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid rgb(var(--primary));
+  outline-offset: 2px;
+}
+
+/* Respeta a quien desactivó las animaciones en su celular */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Estilos propios de la app. Botones y campos usan los componentes de src/components/ui. */
 @layer components {
   .card {
     @apply rounded-3xl bg-white/90 p-5 shadow-soft ring-1 ring-primary/10;
   }
-  .btn {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-base font-semibold text-white shadow-soft transition active:scale-[0.98] disabled:opacity-50;
-  }
-  .btn-ghost {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold text-primary ring-1 ring-primary/30 transition active:scale-[0.98];
-  }
-  .btn-danger {
-    @apply inline-flex min-h-[44px] items-center justify-center rounded-2xl bg-white px-4 text-sm font-semibold text-red-600 ring-1 ring-red-200 active:scale-[0.98];
-  }
-  .input {
-    @apply min-h-[48px] w-full rounded-2xl border border-primary/20 bg-white px-4 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20;
-  }
-  .label {
-    @apply mb-1 block text-sm font-medium text-ink/70;
-  }
   .chip {
-    @apply rounded-full px-3 py-1 text-xs font-semibold;
+    @apply inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold;
   }
 }
