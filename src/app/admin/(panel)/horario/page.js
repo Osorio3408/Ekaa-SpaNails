@@ -12,6 +12,17 @@ import { SubmitButton } from "@/components/submit-button";
 export const dynamic = "force-dynamic";
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+// Dos campos de hora "desde – hasta" que siempre caben en el ancho disponible.
+function TimeRange({ startName, endName, start, end, required, className = "" }) {
+  return (
+    <div className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 ${className}`}>
+      <Input type="time" name={startName} defaultValue={start} required={required} aria-label="Desde" className="!h-11 !px-3" />
+      <span className="text-ink/50">–</span>
+      <Input type="time" name={endName} defaultValue={end} required={required} aria-label="Hasta" className="!h-11 !px-3" />
+    </div>
+  );
+}
 const DEFAULT = { isOpen: true, start: "09:00", end: "18:00" };
 
 export default async function SchedulePage() {
@@ -33,17 +44,16 @@ export default async function SchedulePage() {
       <section>
         <h2 className="mb-2 font-semibold">Horario semanal</h2>
         <form action={saveWorkDays} className="card space-y-3">
+          {/* Celular: el día arriba y las horas debajo. Pantallas medianas en adelante: todo en una fila. */}
           {ORDER.map((wd) => {
             const d = days.find((x) => x.weekday === wd) || (wd === 0 ? { ...DEFAULT, isOpen: false } : DEFAULT);
             return (
-              <div key={wd} className="flex items-center gap-2">
-                <label className="flex w-[7.5rem] shrink-0 items-center gap-2 text-sm font-medium">
-                  <Switch name={`open_${wd}`} defaultChecked={d.isOpen} className="scale-90" />
-                  {WEEKDAYS[wd].slice(0, 3)}
+              <div key={wd} className="rounded-2xl bg-primary/5 p-3 sm:flex sm:items-center sm:gap-3 sm:bg-transparent sm:p-0">
+                <label className="flex items-center gap-3 text-sm font-medium sm:w-36 sm:shrink-0">
+                  <Switch name={`open_${wd}`} defaultChecked={d.isOpen} />
+                  {WEEKDAYS[wd]}
                 </label>
-                <Input type="time" name={`start_${wd}`} defaultValue={d.start} className="!h-11 !px-2" />
-                <span>–</span>
-                <Input type="time" name={`end_${wd}`} defaultValue={d.end} className="!h-11 !px-2" />
+                <TimeRange startName={`start_${wd}`} endName={`end_${wd}`} start={d.start} end={d.end} className="mt-2 sm:mt-0 sm:flex-1" />
               </div>
             );
           })}
@@ -57,7 +67,7 @@ export default async function SchedulePage() {
           {breaks.map((b) => (
             <form key={b.id} action={deleteBreak} className="card flex items-center justify-between !p-3">
               <input type="hidden" name="id" value={b.id} />
-              <p className="text-sm">
+              <p className="min-w-0 text-sm">
                 <span className="font-semibold">{b.label}</span> · {b.weekday == null ? "Todos los días" : WEEKDAYS[b.weekday]} · {b.start}–{b.end}
               </p>
               <SubmitButton variant="danger" size="icon" aria-label="Quitar"><X /></SubmitButton>
@@ -72,11 +82,7 @@ export default async function SchedulePage() {
               <option key={wd} value={wd}>{WEEKDAYS[wd]}</option>
             ))}
           </Select>
-          <div className="flex items-center gap-2">
-            <Input type="time" name="start" defaultValue="12:30" required />
-            <span>–</span>
-            <Input type="time" name="end" defaultValue="13:30" required />
-          </div>
+          <TimeRange startName="start" endName="end" start="12:30" end="13:30" required />
           <SubmitButton className="w-full" pendingText="Agregando…">Agregar descanso</SubmitButton>
         </form>
       </section>
@@ -88,7 +94,7 @@ export default async function SchedulePage() {
           {closures.map((c) => (
             <form key={c.id} action={deleteClosure} className="card flex items-center justify-between !p-3">
               <input type="hidden" name="id" value={c.id} />
-              <p className="text-sm">
+              <p className="min-w-0 text-sm">
                 <span className="font-semibold">{c.startDate === c.endDate ? formatDateShort(c.startDate) : `${formatDateShort(c.startDate)} → ${formatDateShort(c.endDate)}`}</span>
                 {c.startMin != null && ` · ${minToHhmm(c.startMin)}–${minToHhmm(c.endMin)}`}
                 {c.reason && <span className="text-ink/60"> · {c.reason}</span>}
@@ -98,7 +104,7 @@ export default async function SchedulePage() {
           ))}
         </div>
         <form action={addClosure} className="card mt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
             <div>
               <Label>Desde</Label>
               <Input type="date" name="startDate" min={today} required />
@@ -128,7 +134,7 @@ export default async function SchedulePage() {
           {holidays.map((h) => (
             <form key={h.date} action={toggleHolidayOpen} className="card flex items-center justify-between !p-3">
               <input type="hidden" name="date" value={h.date} />
-              <p className="text-sm">
+              <p className="min-w-0 text-sm">
                 <span className="font-semibold">{formatDateShort(h.date)}</span> · {h.name}
               </p>
               <SubmitButton variant={open.has(h.date) ? "default" : "outline"} size="xs">

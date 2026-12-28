@@ -21,7 +21,7 @@ export default function ManualForm({ services, date }) {
           ))}
         </Select>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <div>
           <Label>Fecha</Label>
           <Input type="date" name="date" defaultValue={date} required />
