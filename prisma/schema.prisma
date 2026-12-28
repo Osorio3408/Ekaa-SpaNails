@@ -26,6 +26,16 @@ model Setting {
   cancelLimitHrs  Int     @default(12)
   closeOnHolidays Boolean @default(true)
 
+  // Datos legales y reglas que se muestran en los Términos y en la Política de datos
+  legalName        String  @default("") // titular del negocio (persona natural o empresa)
+  legalId          String  @default("") // C.C. o NIT
+  legalEmail       String  @default("") // correo para PQR y datos personales
+  depositAmount    Int     @default(0)  // valor del abono en COP (0 = no se exige)
+  proofHours       Int     @default(6)  // horas para enviar el comprobante del abono
+  lateToleranceMin Int     @default(10) // minutos de tolerancia por llegada tarde
+  noShowMin        Int     @default(20) // minutos de retraso que se consideran inasistencia
+  warrantyDays     Int     @default(5)  // días de garantía por desprendimiento
+
   // Landing page
   logoImage       String  @default("") // logo que va sobre la portada
   heroLightText   Boolean @default(true) // true: texto blanco (fondo oscuro); false: texto oscuro (fondo claro)
@@ -49,12 +59,15 @@ model GalleryImage {
 }
 
 model Testimonial {
-  id        Int     @id @default(autoincrement())
-  name      String
-  text      String
-  rating    Int     @default(5)
-  active    Boolean @default(true)
-  sortOrder Int     @default(0)
+  id            Int      @id @default(autoincrement())
+  name          String   @default("") // vacío = se muestra como "Clienta de <salón>"
+  text          String
+  rating        Int      @default(5)
+  active        Boolean  @default(true) // las reseñas de clientas llegan ocultas hasta aprobarlas
+  sortOrder     Int      @default(0)
+  source        String   @default("admin") // "admin" (escrita en el panel) o "cliente" (enlace de reseña)
+  appointmentId Int?     @unique // una sola reseña por cita
+  createdAt     DateTime @default(now())
 }
 
 model Service {
@@ -114,6 +127,15 @@ model Appointment {
   status      String   @default("PENDING") // PENDING, CONFIRMED, CANCELLED, NOSHOW, DONE
   reminderSent Boolean  @default(false)
   createdAt   DateTime @default(now())
+
+  // Prueba de aceptación (Ley 527 de 1999): cuándo y qué versión aceptó la clienta
+  termsAcceptedAt DateTime?
+  termsVersion    String   @default("")
+  photoConsent    Boolean  @default(false) // autorizó fotos de manos/uñas (opcional, separada)
+
+  // Enlace de reseña: distinto al token de la cita, solo sirve para opinar.
+  // Lo genera la base de datos (también para las citas que ya existían).
+  reviewToken String @unique @default(dbgenerated("gen_random_uuid()::text"))
 
   @@index([start])
   @@index([phone])

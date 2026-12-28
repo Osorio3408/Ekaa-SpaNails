@@ -134,7 +134,7 @@ export async function saveTestimonial(fd) {
     active: fd.get("active") === "on",
     sortOrder: int(fd, "sortOrder", 0),
   };
-  if (!data.name || !data.text) return;
+  if (!data.text) return; // el nombre es opcional (vacío = "Clienta de <salón>")
   if (id) await prisma.testimonial.update({ where: { id }, data });
   else await prisma.testimonial.create({ data });
   refresh();
@@ -238,7 +238,17 @@ export async function saveSettings(_prev, fd) {
     slotStepMin: [15, 30, 60].includes(int(fd, "slotStepMin")) ? int(fd, "slotStepMin") : 30,
     cancelLimitHrs: Math.max(0, int(fd, "cancelLimitHrs", 12)),
     closeOnHolidays: fd.get("closeOnHolidays") === "on",
+    legalName: str(fd, "legalName").slice(0, 120),
+    legalId: str(fd, "legalId").slice(0, 60),
+    legalEmail: str(fd, "legalEmail").slice(0, 120),
+    depositAmount: Math.max(0, int(fd, "depositAmount", 0)),
+    proofHours: Math.max(1, int(fd, "proofHours", 6)),
+    lateToleranceMin: Math.max(0, int(fd, "lateToleranceMin", 10)),
+    noShowMin: Math.max(1, int(fd, "noShowMin", 20)),
+    warrantyDays: Math.max(1, int(fd, "warrantyDays", 5)),
   };
+  if (data.legalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.legalEmail)) return { error: "El correo no es válido." };
+  if (data.noShowMin <= data.lateToleranceMin) return { error: "El retraso de inasistencia debe ser mayor que la tolerancia." };
   await prisma.setting.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
   refresh();
   return { ok: true };

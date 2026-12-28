@@ -8,6 +8,8 @@ import {
 } from "@/lib/time";
 import { holidayMap } from "@/lib/holidays";
 import { setStatus } from "../actions";
+import { canReview } from "@/lib/reviews";
+import ReviewLink from "./ReviewLink";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubmitButton } from "@/components/submit-button";
@@ -235,6 +237,11 @@ async function DayList({ date }) {
   });
   const holiday = holidayMap(Number(date.slice(0, 4)), Number(date.slice(0, 4)))[date];
   const total = appts.filter((a) => a.status !== "NOSHOW").reduce((t, a) => t + a.price, 0);
+  const reviewList = await prisma.testimonial.findMany({
+    where: { appointmentId: { in: appts.map((a) => a.id) } },
+    select: { appointmentId: true, rating: true, text: true, active: true },
+  });
+  const reviews = Object.fromEntries(reviewList.map((r) => [r.appointmentId, r]));
 
   return (
     <>
@@ -262,6 +269,7 @@ async function DayList({ date }) {
                     {a.serviceName} · {formatDuration(Math.round((a.end - a.start) / 60000))} · {formatMoney(a.price)}
                   </p>
                   {a.notes && <p className="mt-1 text-sm italic text-ink/60">“{a.notes}”</p>}
+                  {a.photoConsent && <p className="mt-1 text-xs font-medium text-emerald-700">📷 Autorizó fotos de manos/uñas</p>}
                 </div>
                 <span className={`chip ${cls}`}>{label}</span>
               </div>
@@ -275,6 +283,18 @@ async function DayList({ date }) {
                 {open && <StatusBtn id={a.id} status="CANCELLED" variant="danger">Cancelar</StatusBtn>}
                 {!open && <StatusBtn id={a.id} status="CONFIRMED">Reactivar</StatusBtn>}
               </div>
+              {reviews[a.id] ? (
+                <Link
+                  href="/admin/pagina?tab=opiniones"
+                  className="flex items-center gap-2 rounded-2xl bg-gold/10 p-2.5 text-xs text-ink/70"
+                >
+                  <span className="font-semibold text-gold">{"★".repeat(reviews[a.id].rating)}</span>
+                  <span className="min-w-0 flex-1 truncate">“{reviews[a.id].text}”</span>
+                  <span className="shrink-0 font-semibold text-primary">{reviews[a.id].active ? "Publicada" : "Revisar"}</span>
+                </Link>
+              ) : (
+                canReview(a) && <ReviewLink reviewToken={a.reviewToken} phone={a.phone} clientName={a.clientName} salonName={s.salonName} />
+              )}
             </div>
           );
         })}

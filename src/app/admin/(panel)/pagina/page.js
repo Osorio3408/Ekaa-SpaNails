@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
+import { formatDateShort, localParts } from "@/lib/time";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -14,13 +15,31 @@ import LandingForm from "./LandingForm";
 
 export const dynamic = "force-dynamic";
 
-function TestimonialForm({ t }) {
+function TestimonialForm({ t, salonName }) {
+  const fromClient = t?.source === "cliente";
+  const pending = fromClient && !t.active;
   return (
-    <form action={saveTestimonial} className="card space-y-3">
+    <form action={saveTestimonial} className={`card space-y-3 ${pending ? "ring-2 ring-amber-300" : ""}`}>
       {t && <input type="hidden" name="id" value={t.id} />}
+      {fromClient && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`chip ${pending ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+            {pending ? "Nueva · sin publicar" : "Publicada"}
+          </span>
+          <span className="text-xs text-ink/50">
+            Enviada por una clienta el {formatDateShort(localParts(t.createdAt).dateStr)}
+            {t.clientName ? ` · cita de ${t.clientName}` : ""}
+          </span>
+        </div>
+      )}
+      {pending && (
+        <p className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-900">
+          Para publicarla, activa <b>Visible</b> y toca <b>Guardar</b>. Puedes corregir errores de ortografía, pero no cambies el sentido de la opinión.
+        </p>
+      )}
       <div>
-        <Label>Nombre</Label>
-        <Input name="name" defaultValue={t?.name} required placeholder="Ej: María P." />
+        <Label>Nombre {fromClient ? "(opcional)" : ""}</Label>
+        <Input name="name" defaultValue={t?.name} placeholder={fromClient ? `Vacío = “Clienta de ${salonName}”` : "Ej: María P."} />
       </div>
       <div>
         <Label>Opinión</Label>
@@ -64,10 +83,20 @@ export default async function PagePage({ searchParams }) {
     prisma.galleryImage.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
     prisma.testimonial.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
   ]);
+  // Nombre de la clienta de la cita, para que la administradora sepa de quién es cada reseña
+  const apptIds = testimonials.map((t) => t.appointmentId).filter(Boolean);
+  const appts = apptIds.length
+    ? await prisma.appointment.findMany({ where: { id: { in: apptIds } }, select: { id: true, clientName: true } })
+    : [];
+  const clientById = Object.fromEntries(appts.map((a) => [a.id, a.clientName]));
+  for (const t of testimonials) t.clientName = t.appointmentId ? clientById[t.appointmentId] : "";
+
+  const pendingReviews = testimonials.filter((t) => t.source === "cliente" && !t.active);
+  const otherReviews = testimonials.filter((t) => !(t.source === "cliente" && !t.active));
   const TABS = [
     ["contenido", "Contenido", null],
     ["galeria", "Galería", gallery.length],
-    ["opiniones", "Opiniones", testimonials.length],
+    ["opiniones", "Opiniones", testimonials.length, pendingReviews.length],
   ];
 
   return (
@@ -81,7 +110,7 @@ export default async function PagePage({ searchParams }) {
       <p className="mt-1 text-sm text-ink/60">Lo que ves aquí es lo que las clientas ven en la página principal. Los servicios y precios se editan en “Servicios”.</p>
 
       <nav className="mt-4 grid grid-cols-3 rounded-2xl bg-primary/10 p-1 text-sm font-semibold">
-        {TABS.map(([key, label, count]) => (
+        {TABS.map(([key, label, count, alert]) => (
           <Link
             key={key}
             href={`/admin/pagina?tab=${key}`}
@@ -91,7 +120,13 @@ export default async function PagePage({ searchParams }) {
             }`}
           >
             {label}
-            {count != null && <span className="text-xs opacity-60">({count})</span>}
+            {alert ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-white" title="Reseñas nuevas">
+                {alert}
+              </span>
+            ) : (
+              count != null && <span className="text-xs opacity-60">({count})</span>
+            )}
           </Link>
         ))}
       </nav>
@@ -127,10 +162,34 @@ export default async function PagePage({ searchParams }) {
 
         {tab === "opiniones" && (
           <div className="space-y-4">
-            <TestimonialForm key={`new-${testimonials.length}`} />
-            {testimonials.map((t) => (
-              <TestimonialForm key={t.id} t={t} />
-            ))}
+            <p className="rounded-2xl bg-gold/10 p-3 text-sm text-ink/70">
+              Para pedir una reseña, ve a la <Link href="/admin" className="font-semibold text-primary underline">Agenda</Link>: en cada cita realizada
+              aparecen los botones “Copiar enlace” y “Enviar por WhatsApp”. Las reseñas llegan aquí ocultas hasta que las publiques.
+            </p>
+            {pendingReviews.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-amber-800">Por revisar ({pendingReviews.length})</h2>
+                {pendingReviews.map((t) => (
+                  <TestimonialForm key={t.id} t={t} salonName={s.salonName} />
+                ))}
+              </section>
+            )}
+            <details className="group">
+              <summary className="flex h-12 cursor-pointer list-none items-center justify-center rounded-2xl border border-dashed border-primary/30 text-sm font-semibold text-primary">
+                + Escribir una opinión a mano
+              </summary>
+              <div className="mt-3">
+                <TestimonialForm key={`new-${testimonials.length}`} salonName={s.salonName} />
+              </div>
+            </details>
+            {otherReviews.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.15em] text-ink/50">Todas las opiniones</h2>
+                {otherReviews.map((t) => (
+                  <TestimonialForm key={t.id} t={t} salonName={s.salonName} />
+                ))}
+              </section>
+            )}
           </div>
         )}
       </div>
