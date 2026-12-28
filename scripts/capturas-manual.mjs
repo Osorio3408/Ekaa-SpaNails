@@ -1,0 +1,207 @@
+// Genera las capturas del manual (docs/manual/*.webp) recorriendo la app como lo haría una clienta
+// y la administradora, en tamaño de celular. Usa datos de prueba que borra al terminar.
+//
+// Requisitos: servidor local encendido (npm run dev) y Microsoft Edge o Google Chrome instalado.
+// Uso: node scripts/capturas-manual.mjs
+import fs from "fs";
+import path from "path";
+import puppeteer from "puppeteer-core";
+import { SignJWT } from "jose";
+import { PrismaClient } from "@prisma/client";
+
+const BASE = process.env.MANUAL_BASE_URL || "http://localhost:3000";
+const OUT = "docs/manual";
+const DEMO = "Clienta Demo (manual)";
+const DEMO_PHONE = "573000000000";
+
+const env = Object.fromEntries(
+  fs.readFileSync(".env", "utf8").split(/\r?\n/).filter((l) => l.includes("=") && !l.trim().startsWith("#")).map((l) => {
+    const i = l.indexOf("=");
+    return [l.slice(0, i).trim(), l.slice(i + 1).trim().replace(/^"|"$/g, "")];
+  })
+);
+
+const browserPath = [
+  process.env.BROWSER_PATH,
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+].find((p) => p && fs.existsSync(p));
+if (!browserPath) throw new Error("No se encontró Edge ni Chrome. Define BROWSER_PATH.");
+
+const prisma = new PrismaClient();
+const log = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Colombia (UTC-5): fecha local de hoy y de ayer
+const local = (d) => new Date(d.getTime() - 5 * 3600000).toISOString().slice(0, 10);
+const today = local(new Date());
+const yesterday = local(new Date(Date.now() - 86400000));
+
+async function cleanup() {
+  const demo = await prisma.appointment.findMany({ where: { clientName: DEMO }, select: { id: true } });
+  const ids = demo.map((a) => a.id);
+  if (ids.length) {
+    await prisma.testimonial.deleteMany({ where: { appointmentId: { in: ids } } });
+    await prisma.appointment.deleteMany({ where: { id: { in: ids } } });
+  }
+  return ids.length;
+}
+
+async function shot(page, name, { full = false } = {}) {
+  await sleep(500);
+  const file = path.join(OUT, `${name}.webp`);
+  await page.screenshot({ path: file, type: "webp", quality: 82, fullPage: full });
+  log.push(`ok ${file}`);
+}
+
+async function go(page, url) {
+  await page.goto(BASE + url, { waitUntil: "networkidle2", timeout: 120000 });
+}
+
+async function clickText(page, selector, text) {
+  const handles = await page.$$(selector);
+  for (const h of handles) {
+    const t = await h.evaluate((el) => el.textContent || "");
+    if (t.includes(text)) {
+      await h.click();
+      return true;
+    }
+  }
+  throw new Error(`No encontré "${text}" en ${selector}`);
+}
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  log.push(`limpieza previa: ${await cleanup()} citas demo`);
+
+  const browser = await puppeteer.launch({ executablePath: browserPath, headless: true, args: ["--no-first-run", "--hide-scrollbars"] });
+  const page = await browser.newPage();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+  try {
+    // ---------------- CLIENTA: reservar ----------------
+    await go(page, "/");
+    await shot(page, "01-inicio");
+    await page.evaluate(() => document.getElementById("servicios")?.scrollIntoView());
+    await shot(page, "02-servicios");
+
+    await go(page, "/reservar");
+    await shot(page, "03-reservar-servicio");
+
+    await page.click("main button.card");
+    await page.waitForSelector('[role="tablist"]', { timeout: 60000 });
+    await page.evaluate(() => localStorage.removeItem("ekaa-vista-dias"));
+    await shot(page, "04-reservar-dias");
+
+    await clickText(page, 'button[role="tab"]', "Calendario");
+    await page.waitForSelector('button[aria-label^="Elegir"]');
+    await shot(page, "05-reservar-calendario");
+
+    await page.click('button[aria-label^="Elegir"]');
+    await page.waitForSelector("#horas button");
+    await page.click("#horas button");
+    await sleep(600);
+    await shot(page, "06-reservar-hora");
+
+    await clickText(page, "button", "Continuar");
+    await page.waitForSelector("#name");
+    await page.type("#name", DEMO);
+    await page.type("#phone", "300 000 0000");
+    await page.type("#notes", "Francés con un detalle dorado");
+    const boxes = await page.$$('input[type="checkbox"]');
+    await boxes[0].click();
+    await boxes[1].click();
+    await shot(page, "07-reservar-datos", { full: true });
+
+    await clickText(page, "button", "Confirmar cita");
+    await page.waitForFunction(() => location.pathname.startsWith("/cita/"), { timeout: 60000 });
+    await page.waitForNetworkIdle();
+    await shot(page, "08-cita-confirmada", { full: true });
+
+    await clickText(page, "button", "Cancelar");
+    await page.waitForSelector('[role="dialog"]');
+    await shot(page, "09-cita-cancelar");
+    await page.keyboard.press("Escape");
+
+    // Cita de ayer, ya realizada, para mostrar la reseña (se crea directo en la base de datos)
+    const svc = await prisma.service.findFirst({ where: { active: true }, orderBy: { sortOrder: "asc" } });
+    const start = new Date(`${yesterday}T15:00:00Z`); // 10:00 a. m. en Colombia
+    const past = await prisma.appointment.create({
+      data: {
+        token: `manual-${Date.now()}`,
+        serviceId: svc.id,
+        serviceName: svc.name,
+        price: svc.price,
+        start,
+        end: new Date(start.getTime() + svc.durationMin * 60000),
+        clientName: DEMO,
+        phone: DEMO_PHONE,
+        status: "DONE",
+        termsAcceptedAt: new Date(),
+        termsVersion: "1.0",
+      },
+    });
+
+    // ---------------- ADMINISTRADORA ----------------
+    await go(page, "/admin/login");
+    await shot(page, "10-admin-ingreso");
+
+    const token = await new SignJWT({ role: "admin" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(env.SESSION_SECRET));
+    await page.setCookie({ name: "admin_session", value: token, url: BASE });
+
+    await go(page, `/admin?vista=lista&fecha=${today}`);
+    await shot(page, "11-admin-agenda-pendientes");
+
+    await go(page, `/admin?vista=mes&fecha=${today}`);
+    await shot(page, "12-admin-calendario");
+
+    await go(page, `/admin?vista=lista&fecha=${yesterday}`);
+    await page.evaluate((id) => document.getElementById(`cita-${id}`)?.scrollIntoView({ block: "center" }), past.id);
+    await shot(page, "13-admin-pedir-resena");
+
+    await go(page, "/admin/recordatorios");
+    await shot(page, "14-admin-recordatorios");
+
+    // ---------------- CLIENTA: deja su reseña ----------------
+    await page.deleteCookie({ name: "admin_session", url: BASE });
+    await go(page, `/resena/${past.reviewToken}`);
+    await page.click('button[aria-label="5 estrellas"]');
+    await page.type("#text", "¡Me encantó! Las uñas quedaron perfectas y la atención fue súper amable. Ya agendé mi próxima cita.");
+    await page.type("#name", "Laura M.");
+    await shot(page, "15-resena-formulario", { full: true });
+    await clickText(page, "button", "Enviar reseña");
+    await page.waitForFunction(() => document.body.innerText.includes("Gracias por tu reseña"), { timeout: 60000 });
+    await shot(page, "16-resena-gracias");
+
+    // ---------------- ADMINISTRADORA: publica la reseña y configura ----------------
+    await page.setCookie({ name: "admin_session", value: token, url: BASE });
+    await go(page, "/admin/pagina?tab=opiniones");
+    await shot(page, "17-admin-opiniones-revisar");
+
+    await go(page, "/admin/servicios");
+    await shot(page, "18-admin-servicios");
+
+    await go(page, "/admin/horario");
+    await shot(page, "19-admin-horario");
+
+    await go(page, "/admin/pagina?tab=contenido");
+    await shot(page, "20-admin-pagina");
+
+    await go(page, "/admin/ajustes");
+    await page.evaluate(() => {
+      const h = [...document.querySelectorAll("h2")].find((x) => x.textContent.includes("Datos legales"));
+      h?.scrollIntoView({ block: "start" });
+    });
+    await shot(page, "21-admin-ajustes-legales");
+  } catch (e) {
+    log.push("ERROR " + (e.stack || e.message));
+    await page.screenshot({ path: path.join(OUT, "_error.webp"), type: "webp" }).catch(() => {});
+  } finally {
+    await browser.close();
+    log.push(`limpieza final: ${await cleanup()} citas demo`);
+    await prisma.$disconnect();
+    fs.writeFileSync(path.join(OUT, "_log.txt"), log.join("\n"));
+    console.log(log.join("\n"));
+  }
+})();
