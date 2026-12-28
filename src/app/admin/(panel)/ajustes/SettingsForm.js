@@ -72,6 +72,47 @@ export default function SettingsForm({ s }) {
         </label>
       </section>
 
+      <section className="card space-y-4">
+        <div>
+          <h2 className="font-semibold">Datos legales y reglas de las citas</h2>
+          <p className="mt-1 text-xs text-ink/50">
+            Aparecen en los{" "}
+            <a href="/terminos" target="_blank" className="font-semibold text-primary underline">Términos</a> y en la{" "}
+            <a href="/privacidad" target="_blank" className="font-semibold text-primary underline">Política de datos</a>. La ley exige
+            identificar al responsable: llena el titular, el documento y el correo.
+          </p>
+        </div>
+        <Field label="Titular del negocio (nombre completo o razón social)">
+          <Input name="legalName" defaultValue={s.legalName} placeholder="Ej: Angie Aguirre" />
+        </Field>
+        <Field label="Documento (C.C. o NIT)">
+          <Input name="legalId" defaultValue={s.legalId} placeholder="Ej: C.C. 1.000.000.000 o NIT 900.000.000-0" />
+        </Field>
+        <Field label="Correo para reclamos y datos personales">
+          <Input type="email" name="legalEmail" defaultValue={s.legalEmail} placeholder="contacto@..." />
+        </Field>
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+          <Field label="Valor del abono (COP, 0 = variable)">
+            <Input type="number" min={0} step={1000} name="depositAmount" defaultValue={s.depositAmount} />
+          </Field>
+          <Field label="Horas para enviar comprobante">
+            <Input type="number" min={1} name="proofHours" defaultValue={s.proofHours} />
+          </Field>
+          <Field label="Tolerancia por llegada tarde (min)">
+            <Input type="number" min={0} name="lateToleranceMin" defaultValue={s.lateToleranceMin} />
+          </Field>
+          <Field label="Retraso que cuenta como inasistencia (min)">
+            <Input type="number" min={1} name="noShowMin" defaultValue={s.noShowMin} />
+          </Field>
+          <Field label="Días de garantía">
+            <Input type="number" min={1} name="warrantyDays" defaultValue={s.warrantyDays} />
+          </Field>
+        </div>
+        <p className="text-xs text-ink/50">
+          La anticipación para cancelar o reprogramar se cambia arriba, en “Cancelación permitida hasta”.
+        </p>
+      </section>
+
       {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
       {state?.ok && <p className="text-sm text-emerald-700">Cambios guardados ✓</p>}
       <SubmitButton className="w-full" pendingText="Guardando…">Guardar ajustes</SubmitButton>

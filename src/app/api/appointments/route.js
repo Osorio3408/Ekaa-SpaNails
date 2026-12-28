@@ -17,6 +17,8 @@ export async function POST(req) {
     phone: body.phone,
     notes: body.notes,
     rescheduleToken: body.rescheduleToken,
+    acceptTerms: body.acceptTerms === true,
+    photoConsent: body.photoConsent === true,
   });
   if (res.error) return NextResponse.json({ error: res.error }, { status: 400 });
   return NextResponse.json({ token: res.appointment.token });

@@ -3,9 +3,22 @@ import { prisma } from "./db";
 import { loadContext, slotsForDate } from "./availability";
 import { isDateStr, toDate, todayStr, addDays } from "./time";
 import { normalizePhone } from "./settings";
+import { TERMS_VERSION } from "./legal";
 
 // Crea una cita. Si admin = true no aplica anticipación mínima ni horarios de atención (solo evita choques).
-export async function createAppointment({ serviceId, date, min, name, phone, notes = "", admin = false, rescheduleToken }) {
+// En línea (admin = false) exige aceptar los Términos y guarda la prueba de aceptación.
+export async function createAppointment({
+  serviceId,
+  date,
+  min,
+  name,
+  phone,
+  notes = "",
+  admin = false,
+  rescheduleToken,
+  acceptTerms = false,
+  photoConsent = false,
+}) {
   name = String(name || "").trim().slice(0, 80);
   notes = String(notes || "").trim().slice(0, 300);
   phone = normalizePhone(phone);
@@ -15,6 +28,7 @@ export async function createAppointment({ serviceId, date, min, name, phone, not
   if (name.length < 2) return { error: "Escribe tu nombre." };
   if (phone.length < 10 || phone.length > 15) return { error: "Escribe un celular válido." };
   if (!isDateStr(date) || !Number.isInteger(min) || min < 0 || min >= 1440) return { error: "Fecha u hora inválida." };
+  if (!admin && acceptTerms !== true) return { error: "Debes aceptar los Términos y condiciones para reservar." };
 
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service || (!admin && !service.active)) return { error: "Servicio no disponible." };
@@ -26,7 +40,12 @@ export async function createAppointment({ serviceId, date, min, name, phone, not
     let appts = ctx.appts;
     if (rescheduleToken) {
       const old = await prisma.appointment.findUnique({ where: { token: String(rescheduleToken) } });
-      if (old) appts = appts.filter((a) => a.start.getTime() !== old.start.getTime() || a.end.getTime() !== old.end.getTime());
+      if (!old || !["PENDING", "CONFIRMED"].includes(old.status)) return { error: "Esta cita ya no se puede reprogramar." };
+      // Términos, numeral 7: reprogramar solo con la anticipación mínima
+      if ((old.start.getTime() - Date.now()) / 3600000 < ctx.settings.cancelLimitHrs) {
+        return { error: `Solo puedes reprogramar con ${ctx.settings.cancelLimitHrs} horas de anticipación. Escríbenos por WhatsApp.` };
+      }
+      appts = appts.filter((a) => a.start.getTime() !== old.start.getTime() || a.end.getTime() !== old.end.getTime());
       ctx.appts = appts;
     }
     if (!slotsForDate(ctx, date, service.durationMin).includes(min)) {
@@ -61,6 +80,7 @@ export async function createAppointment({ serviceId, date, min, name, phone, not
         phone,
         notes,
         status: admin ? "CONFIRMED" : "PENDING",
+        ...(admin ? {} : { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION, photoConsent: photoConsent === true }),
       },
     });
   });
