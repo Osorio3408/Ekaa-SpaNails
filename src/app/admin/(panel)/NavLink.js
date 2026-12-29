@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Clock, Globe, MessageCircle, Settings, Sparkles } from "lucide-react";
+import { BarChart3, CalendarDays, Clock, Globe, MessageCircle, Settings, Sparkles } from "lucide-react";
 
 const items = [
   { href: "/admin", label: "Agenda", Icon: CalendarDays },
+  { href: "/admin/analisis", label: "Análisis", Icon: BarChart3 },
   { href: "/admin/recordatorios", label: "Recordar", Icon: MessageCircle },
   { href: "/admin/servicios", label: "Servicios", Icon: Sparkles },
   { href: "/admin/pagina", label: "Página", Icon: Globe },
@@ -52,9 +53,9 @@ export default function NavBar({ logo, salonName }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 py-1.5 text-[10.5px] font-semibold transition-colors ${active ? "text-primary" : "text-ink/45"}`}
+                className={`flex flex-col items-center gap-0.5 py-1.5 text-[10px] font-semibold tracking-tight transition-colors ${active ? "text-primary" : "text-ink/45"}`}
               >
-                <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary/10" : ""}`}>
+                <span className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors ${active ? "bg-primary/10" : ""}`}>
                   <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
                 </span>
                 {label}

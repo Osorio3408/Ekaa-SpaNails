@@ -77,6 +77,37 @@ export function slotsForDate(ctx, dateStr, durationMin, { ignoreNotice = false }
   return out;
 }
 
+// Minutos en que el estudio atiende ese día: horario del día menos descansos y bloqueos por horas.
+// 0 si está cerrado (día libre, festivo o bloqueo de día completo). Se usa para calcular la ocupación.
+export function workMinutes(ctx, dateStr) {
+  const st = dayStatus(ctx, dateStr);
+  if (!st.open) return 0;
+  const wd = weekdayOf(dateStr);
+  const dayStart = hhmmToMin(st.day.start);
+  const dayEnd = hhmmToMin(st.day.end);
+  const off = [];
+  for (const b of ctx.breaks) if (b.weekday == null || b.weekday === wd) off.push([hhmmToMin(b.start), hhmmToMin(b.end)]);
+  for (const c of ctx.closures) {
+    if (c.startDate <= dateStr && c.endDate >= dateStr && c.startMin != null) off.push([c.startMin, c.endMin ?? 1440]);
+  }
+  // Une los tramos que se cruzan y descuenta solo lo que cae dentro del horario
+  off.sort((a, b) => a[0] - b[0]);
+  let blocked = 0;
+  let cur = null;
+  for (const [s0, e0] of off) {
+    const s = Math.max(s0, dayStart);
+    const e = Math.min(e0, dayEnd);
+    if (e <= s) continue;
+    if (cur && s <= cur[1]) cur[1] = Math.max(cur[1], e);
+    else {
+      if (cur) blocked += cur[1] - cur[0];
+      cur = [s, e];
+    }
+  }
+  if (cur) blocked += cur[1] - cur[0];
+  return Math.max(0, dayEnd - dayStart - blocked);
+}
+
 export function maxDate(settings, today) {
   return addDays(today, settings.maxAdvanceDays);
 }
