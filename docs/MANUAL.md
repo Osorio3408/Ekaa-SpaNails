@@ -30,15 +30,19 @@ Bajando en la página aparecen los servicios con foto, duración y precio, los p
 
 <img src="manual/02-servicios.webp" width="300" alt="Servicios en la página principal">
 
-### 3. Paso 1: elegir el servicio
+### 3. Paso 1: elegir uno o varios servicios
 
-Al tocar **Reservar mi cita**, la clienta elige el servicio. Arriba ve en qué paso va: **Servicio → Día y hora → Tus datos**.
+Al tocar **Reservar mi cita**, la clienta marca **uno o varios servicios** (hasta 5). Los servicios se hacen uno tras otro en la misma cita. Al marcar varios, cada uno muestra su número de orden y abajo aparece en vivo el resumen: cuántos servicios, la **duración total** y el **precio total**.
+
+La duración total es la suma de lo que la administradora configuró para cada servicio en **Servicios**. Si la clienta toca un servicio desde la página principal, llega a esta pantalla con ese servicio ya marcado.
+
+Arriba ve en qué paso va: **Servicios → Día y hora → Tus datos**.
 
 <img src="manual/03-reservar-servicio.webp" width="300" alt="Elegir servicio">
 
 ### 4. Paso 2: elegir el día
 
-La app solo muestra los días y horas que **de verdad están libres**, según la duración del servicio, el horario del estudio, los descansos, los bloqueos y los festivos.
+Arriba se ven los servicios elegidos y la duración total. La app solo muestra los días y horas donde **caben todos los servicios seguidos**, según el horario del estudio, los descansos, los bloqueos, los festivos y las demás citas. Si la duración total no cabe en ningún día, la app sugiere elegir menos servicios o reservarlos en citas separadas.
 
 La clienta puede ver los días de dos formas:
 
@@ -51,13 +55,13 @@ El celular de la clienta recuerda la vista que prefirió la última vez.
 
 ### 5. Paso 2: elegir la hora
 
-Al tocar un día, la pantalla baja sola hasta las horas disponibles. Al elegir una hora, el botón **Continuar** de abajo se activa y muestra el día y la hora elegidos.
+Al tocar un día, la pantalla baja sola hasta las horas disponibles. Al elegir una hora, la app muestra de qué hora a qué hora sería la cita (por ejemplo, "de 9:00 a. m. a 11:15 a. m.") y el botón **Continuar** de abajo se activa.
 
 <img src="manual/06-reservar-hora.webp" width="300" alt="Elegir hora">
 
 ### 6. Paso 3: datos y aceptación de términos
 
-La clienta escribe su nombre, su celular con WhatsApp y, si quiere, notas sobre el diseño.
+Arriba ve el resumen de su cita: el día, la hora de inicio y fin, cada servicio con su duración y precio, y el total. Escribe su nombre, su celular con WhatsApp y, si quiere, notas sobre el diseño.
 
 Antes de confirmar debe marcar la casilla de **Términos y condiciones y Política de datos**. Debajo ve un resumen de las 3 reglas más importantes (cancelación, abono y llegada tarde). La segunda casilla, para autorizar fotos de sus manos, es **opcional**.
 
@@ -117,7 +121,7 @@ Debajo está la agenda del día, con flechas para pasar de día y **Ir a hoy**. 
 | **No asistió** | Registra la inasistencia (según los términos, el abono no se devuelve). |
 | **Cancelar** | Cancela la cita y libera el horario. |
 
-**+ Nueva cita** sirve para agendar a una clienta que pide la cita por WhatsApp o en persona.
+**+ Nueva cita** sirve para agendar a una clienta que pide la cita por WhatsApp o en persona. Puedes marcar uno o varios servicios y la app suma la duración total.
 
 <img src="manual/11-admin-agenda-pendientes.webp" width="300" alt="Agenda y pendientes">
 
@@ -133,11 +137,24 @@ En **Recordar** están las citas de hoy, mañana y pasado mañana, agrupadas por
 
 <img src="manual/14-admin-recordatorios.webp" width="300" alt="Recordatorios">
 
+### 12. Análisis del negocio
+
+En **Análisis** ves cómo va el estudio. Arriba eliges el periodo: este mes, mes pasado, últimos 30 o 90 días, o este año.
+
+- **Indicadores**: ingresos, citas realizadas y ticket promedio (con la comparación contra el periodo anterior), ocupación de la agenda, inasistencias, cancelaciones, clientas nuevas y promedio de reseñas.
+- **Lo que dicen tus datos**: recomendaciones automáticas, por ejemplo qué día de la semana es el más flojo, si las inasistencias están altas o cuántas citas de la semana siguen sin confirmar.
+- **Próximos 7 días**: citas agendadas, valor por cobrar y cuántas siguen sin confirmar.
+- **Gráficas**: ingresos en el tiempo, días y horas con más citas, servicios más pedidos y clientas que más te visitan.
+
+> Los ingresos cuentan solo las citas marcadas como **Realizada**. Marca cada cita al terminarla para que los datos sean exactos.
+
+<img src="manual/22-admin-analisis.webp" width="300" alt="Análisis del negocio">
+
 ---
 
 ## Parte 4 · Después de la cita: pedir y publicar la reseña
 
-### 12. Pedir la reseña
+### 13. Pedir la reseña
 
 En la agenda, cada cita que ya pasó tiene una franja **⭐ Reseña** con dos botones:
 
@@ -146,7 +163,7 @@ En la agenda, cada cita que ya pasó tiene una franja **⭐ Reseña** con dos bo
 
 <img src="manual/13-admin-pedir-resena.webp" width="300" alt="Pedir reseña">
 
-### 13. La clienta deja su reseña
+### 14. La clienta deja su reseña
 
 La clienta abre el enlace, toca las estrellas, escribe su experiencia y, si quiere, su nombre. Si no pone nombre, aparece como "Clienta de EKAA Spa Nails".
 
@@ -156,7 +173,7 @@ La clienta abre el enlace, toca las estrellas, escribe su experiencia y, si quie
 
 Cada cita admite una sola reseña. El enlace de reseña solo sirve para opinar: no permite cambiar ni cancelar la cita.
 
-### 14. Revisar y publicar la reseña
+### 15. Revisar y publicar la reseña
 
 Las reseñas llegan **ocultas** a **Página → Opiniones**. La pestaña muestra un número amarillo con las nuevas. Para publicarla, activa **Visible** y toca **Guardar**. Puedes corregir errores de ortografía, pero no cambies el sentido de la opinión. Si no quieres publicarla, déjala oculta o elimínala con el ícono de la papelera.
 
@@ -168,13 +185,15 @@ Cuando la reseña ya existe, la cita en la agenda muestra sus estrellas y si est
 
 ## Parte 5 · Configuración del estudio
 
-### 15. Servicios
+### 16. Servicios
 
-Nombre, foto, descripción, duración, precio, orden y si está visible para las clientas. **La duración define cuánto tiempo se aparta en la agenda**, así que debe ser realista (incluye el tiempo de limpieza si lo necesitas).
+Nombre, foto, descripción, precio, orden, si está visible para las clientas y **cuánto se demora** (en horas y minutos).
+
+**La duración define cuánto tiempo se aparta en la agenda.** Cuando una clienta elige varios servicios, las duraciones se suman: por ejemplo, Manicure clásico (1 h) + Pedicure spa (1 h 15 min) aparta 2 h 15 min seguidas. Pon tiempos realistas e incluye el tiempo de limpieza si lo necesitas, para que no se te crucen las citas.
 
 <img src="manual/18-admin-servicios.webp" width="300" alt="Servicios">
 
-### 16. Horario
+### 17. Horario
 
 - **Horario semanal**: qué días se atiende y de qué hora a qué hora.
 - **Descansos**: por ejemplo el almuerzo, para todos los días o uno en particular.
@@ -183,13 +202,13 @@ Nombre, foto, descripción, duración, precio, orden y si está visible para las
 
 <img src="manual/19-admin-horario.webp" width="300" alt="Horario">
 
-### 17. Página web
+### 18. Página web
 
 En **Página → Contenido** se cambia lo que ven las clientas en la página principal: fondo de la portada, logo, color del texto, frases, promoción, "Sobre nosotras", redes y mapa. En **Galería** se suben las fotos de trabajos. Las fotos se convierten solas a WebP para que carguen rápido.
 
 <img src="manual/20-admin-pagina.webp" width="300" alt="Página web">
 
-### 18. Ajustes y datos legales
+### 19. Ajustes y datos legales
 
 En **Ajustes** están el nombre, la dirección, el WhatsApp, los datos del abono, los colores, las reglas de reserva y el historial de **Clientas**.
 
@@ -205,11 +224,15 @@ La sección **Datos legales y reglas de las citas** alimenta los Términos y la 
 2. **Recordatorios**: entra a **Recordar** y envía los de hoy y mañana.
 3. **Durante el día**: al terminar cada cita, márcala como **Realizada** (o **No asistió**) y envíale el enlace de reseña por WhatsApp.
 4. **Una vez a la semana**: revisa **Página → Opiniones** y publica las reseñas nuevas. Revisa **Horario** si viene un festivo o vacaciones.
+5. **Una vez al mes**: abre **Análisis** con "Mes pasado" para ver cómo te fue, qué días y servicios funcionan mejor y qué recomienda la app.
 
 ## Preguntas frecuentes
 
 **¿Qué pasa si una clienta no envía el comprobante del abono?**
 La cita queda pendiente. Según los términos, después del plazo configurado (por defecto 6 horas) puedes cancelarla desde la agenda para liberar el horario. Avísale antes por WhatsApp.
+
+**¿Una clienta puede reservar varios servicios en la misma cita?**
+Sí, hasta 5. Se hacen uno tras otro y la cita dura la suma de las duraciones. Al reprogramar, la cita conserva los mismos servicios.
 
 **¿Una clienta puede reservar dos veces el mismo horario?**
 No. Apenas se reserva, el horario desaparece para las demás, aunque la cita siga pendiente.

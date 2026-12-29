@@ -4,8 +4,9 @@ Página de publicidad y sistema de reservas para el estudio de uñas EKAA Spa Na
 Las clientas reservan sin crear cuenta y la administradora maneja todo desde un panel. Pensada
 primero para celular, también se ve bien en computador.
 
-📖 **[Manual de uso con capturas](docs/MANUAL.md)**: cómo reserva la clienta, cómo se gestiona la
-agenda y cómo se piden y publican las reseñas.
+📖 **Manual de uso con capturas**: [PDF para imprimir o enviar](docs/Manual-EKAA-Spa-Nails.pdf) ·
+[versión web](docs/MANUAL.md). Explica cómo reserva la clienta, cómo se gestiona la agenda y cómo
+se piden y publican las reseñas.
 
 **Tecnología:** Next.js 14 (JavaScript, App Router) · Prisma · PostgreSQL en Supabase · Supabase
 Storage para fotos · Tailwind CSS · componentes shadcn/ui · sharp (fotos a WebP). Se publica gratis
@@ -18,9 +19,11 @@ en Vercel.
 ### Para las clientas
 - **Página principal (`/`):** portada con el logo, servicios con foto y precio, "Reserva en 3 pasos",
   galería, opiniones, "Sobre nosotras", horario, dirección, mapa y redes. Botón de WhatsApp.
-- **Reservar (`/reservar`):** en 3 pasos (servicio, día y hora, datos). Solo muestra horarios
-  realmente libres según duración del servicio, horario, descansos, bloqueos y festivos. El día se
-  elige en una fila de días o en un calendario del mes.
+- **Reservar (`/reservar`):** en 3 pasos (servicios, día y hora, datos). La clienta puede elegir
+  **uno o varios servicios** (hasta 5) en la misma cita: se hacen uno tras otro y la cita dura la
+  **suma de las duraciones** configuradas en Servicios. Solo se muestran horas donde caben todos
+  seguidos, según horario, descansos, bloqueos, festivos y demás citas. El día se elige en una fila
+  de días o en un calendario del mes. `/reservar?servicio=<id>` abre con ese servicio marcado.
 - **Aceptación de términos:** casilla obligatoria de Términos y Política de datos, y casilla
   opcional y separada para autorizar fotos. Cada cita guarda fecha, hora y versión aceptada.
 - **Su cita (`/cita/<código>`):** datos de la cita, guardar en Google Calendar, copiar datos del
@@ -34,8 +37,9 @@ Se entra con el ícono de usuario de la página o en `/admin`, con la clave `ADM
 | Sección | Qué hace |
 |---|---|
 | **Agenda** | Vista por día o calendario del mes. Citas pendientes con botón para verlas y confirmarlas. Confirmar, marcar realizada o no asistió, cancelar. Crear citas manuales. En citas pasadas: copiar o enviar por WhatsApp el enlace de reseña. |
+| **Análisis** | Panel por periodo (este mes, mes pasado, 30/90 días, año): ingresos, citas, ticket promedio con comparación contra el periodo anterior, ocupación de la agenda, inasistencias, cancelaciones, clientas nuevas, reseñas, próximos 7 días, gráficas por día/semana/mes, días y horas pico, servicios y clientas top, y recomendaciones automáticas. |
 | **Recordar** | Citas de hoy y los próximos 2 días, por día. Un toque abre WhatsApp con el recordatorio listo. |
-| **Servicios** | Nombre, foto, descripción, duración, precio, orden y visibilidad. |
+| **Servicios** | Nombre, foto, descripción, duración (horas y minutos), precio, orden y visibilidad. La duración es el tiempo que se aparta en la agenda y se suma cuando se eligen varios servicios. |
 | **Página** | Portada (fondo, logo, color del texto, frases, promoción), "Sobre nosotras", redes, mapa, galería y opiniones. Las reseñas de clientas llegan ocultas hasta publicarlas. |
 | **Horario** | Horario por día, descansos, bloqueos y vacaciones, y festivos de Colombia (se pueden abrir). |
 | **Ajustes** | Nombre, dirección, WhatsApp, abono, colores, reglas de reserva, datos legales e historial de clientas. |
@@ -148,6 +152,7 @@ Si agregas o cambias variables después de publicar, usa **Deployments → ⋯ �
 | `node scripts/mejorar-fotos.js <entrada> <salida>` | Mejora fotos de uñas (nitidez y color) y las guarda en WebP |
 | `node scripts/mejorar-retrato.js <foto> <salida.webp> [ancho]` | Amplía un retrato sin alterar rasgos |
 | `node scripts/capturas-manual.mjs` | Regenera las capturas de `docs/manual/` recorriendo la app (requiere `npm run dev` y Edge o Chrome). Crea datos de prueba y los borra al terminar. |
+| `node scripts/manual-pdf.mjs` | Genera `docs/Manual-EKAA-Spa-Nails.pdf` a partir de `docs/MANUAL.md` y sus capturas (requiere Edge o Chrome). |
 
 ## Notas
 - Zona horaria fija de Colombia (UTC-5). Los festivos de Colombia se calculan solos.
