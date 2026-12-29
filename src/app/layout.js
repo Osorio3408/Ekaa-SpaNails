@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Playfair_Display, Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/react";
 import { getSettings, hexToChannels } from "@/lib/settings";
 
 const serif = Playfair_Display({ subsets: ["latin"], variable: "--font-serif" });
@@ -32,7 +33,10 @@ export default async function RootLayout({ children }) {
     : {};
   return (
     <html lang="es" className={`${serif.variable} ${sans.variable}`} style={vars}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

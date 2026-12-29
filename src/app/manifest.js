@@ -14,6 +14,12 @@ export default async function manifest() {
     display: "standalone",
     background_color: s.bgColor,
     theme_color: s.primaryColor,
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+    description: `Agenda tu cita en ${s.salonName}`,
+    lang: "es-CO",
+    icons: [
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/brand/ekaa-app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/ekaa-app-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }

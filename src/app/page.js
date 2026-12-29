@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { CalendarDays, Clock, MapPin, MessageCircle, Sparkles, Star, UserRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, MapPin, MessageCircle, Sparkles, Star, UserRound } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSettings, waLink } from "@/lib/settings";
 import { WEEKDAYS, formatDuration, formatMoney, formatTime, hhmmToMin } from "@/lib/time";
 import { Button } from "@/components/ui/button";
+import { siteUrl } from "@/lib/site";
+import Gallery from "./Gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +13,46 @@ export async function generateMetadata() {
   const s = await getSettings();
   const title = `${s.salonName} · ${s.tagline || "Uñas"}`;
   const description = s.welcome || `Agenda tu cita en ${s.salonName}`;
+  const base = siteUrl();
   return {
     title,
     description,
-    openGraph: { title, description, type: "website", images: s.heroImage ? [s.heroImage] : [] },
+    metadataBase: base ? new URL(base) : undefined,
+    alternates: { canonical: "/" },
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      locale: "es_CO",
+      siteName: s.salonName,
+      images: [{ url: "/brand/ekaa-portada.png", width: 1200, height: 630, alt: s.salonName }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: ["/brand/ekaa-portada.png"] },
   };
+}
+
+const WD_SCHEMA = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// Datos estructurados para Google (negocio local): nombre, dirección, horario y calificación.
+function jsonLd(s, days, rating, base) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "NailSalon",
+    name: s.salonName,
+    description: s.welcome || undefined,
+    url: base || undefined,
+    image: base ? `${base}/brand/ekaa-portada.png` : undefined,
+    telephone: s.whatsapp ? `+${String(s.whatsapp).replace(/\D/g, "")}` : undefined,
+    address: s.address ? { "@type": "PostalAddress", streetAddress: s.address, addressCountry: "CO" } : undefined,
+    hasMap: s.mapsUrl || undefined,
+    sameAs: [s.instagram && `https://instagram.com/${s.instagram}`, s.tiktok && `https://tiktok.com/@${s.tiktok}`].filter(Boolean),
+    openingHoursSpecification: days
+      .filter((d) => d.isOpen)
+      .map((d) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: WD_SCHEMA[d.weekday], opens: d.start, closes: d.end })),
+    aggregateRating: rating.count > 0 ? { "@type": "AggregateRating", ratingValue: rating.avg.toFixed(1), reviewCount: rating.count } : undefined,
+  };
+  // Evita que un "</script>" en los textos rompa la etiqueta
+  return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
 // Agrupa días consecutivos con el mismo horario: "Lun – Vie · 9:00 a. m. – 6:00 p. m."
@@ -37,19 +74,29 @@ function scheduleLines(days) {
 }
 
 export default async function Home() {
-  const [s, services, gallery, testimonials, days] = await Promise.all([
+  const [s, allServices, gallery, testimonials, days, faqs] = await Promise.all([
     getSettings(),
     prisma.service.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
     prisma.galleryImage.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
     prisma.testimonial.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] }),
     prisma.workDay.findMany(),
+    prisma.faq.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
   ]);
+  const services = allServices.filter((x) => !x.isExtra);
+  const extras = allServices.filter((x) => x.isExtra);
   const lines = scheduleLines(days);
+  const rating = {
+    count: testimonials.length,
+    avg: testimonials.length ? testimonials.reduce((t, x) => t + x.rating, 0) / testimonials.length : 0,
+  };
+  const base = siteUrl();
+  const lostLink = s.whatsapp ? waLink(s.whatsapp, `Hola ${s.salonName}, perdí el enlace de mi cita. ¿Me lo puedes reenviar?`) : null;
   const light = s.heroLightText; // true: texto blanco (fondos oscuros); false: texto oscuro (fondos claros)
   const wa = s.whatsapp ? waLink(s.whatsapp, `Hola ${s.salonName}, quisiera información.`) : null;
 
   return (
     <main className="pb-28 md:pb-0">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(s, days, rating, base) }} />
       {s.promoText && (
         <div className="bg-primary px-4 py-2 text-center text-sm font-medium text-white">
           <Sparkles className="mr-1 inline h-4 w-4" /> {s.promoText}
@@ -86,6 +133,7 @@ export default async function Home() {
             <nav className="flex items-center gap-7 text-sm font-medium">
               <a href="#servicios" className="opacity-80 transition hover:opacity-100">Servicios</a>
               {gallery.length > 0 && <a href="#galeria" className="opacity-80 transition hover:opacity-100">Galería</a>}
+              {faqs.length > 0 && <a href="#preguntas" className="opacity-80 transition hover:opacity-100">Preguntas</a>}
               <a href="#contacto" className="opacity-80 transition hover:opacity-100">Contacto</a>
               <Button asChild size="sm"><Link href="/reservar">{s.ctaText}</Link></Button>
               <AdminLink light={light} />
@@ -111,6 +159,17 @@ export default async function Home() {
           <div className={`mt-7 h-px w-16 ${light ? "bg-white/60" : "bg-ink/30"}`} />
           <p className="mt-6 font-serif text-xl italic opacity-90 md:text-3xl">{s.heroTitle}</p>
           <p className="mx-auto mt-3 max-w-sm opacity-80 md:max-w-xl md:text-lg">{s.welcome}</p>
+          {rating.count >= 3 && (
+            <a
+              href="#opiniones"
+              className={`mt-5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold backdrop-blur ${
+                light ? "bg-white/15 ring-1 ring-white/40" : "bg-white/60 ring-1 ring-ink/10"
+              }`}
+            >
+              <Star className="h-4 w-4 fill-gold text-gold" />
+              {rating.avg.toFixed(1).replace(".", ",")} · {rating.count} opiniones
+            </a>
+          )}
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
             <Button asChild size="lg">
               <Link href="/reservar">{s.ctaText}</Link>
@@ -147,13 +206,36 @@ export default async function Home() {
                   {sv.description && <p className="mt-0.5 line-clamp-2 text-sm text-ink/60">{sv.description}</p>}
                 </div>
                 <div className="flex items-end justify-between">
-                  <span className="text-xs text-ink/50">{formatDuration(sv.durationMin)}</span>
-                  <span className="font-semibold text-primary">{formatMoney(sv.price)}</span>
+                  <span className="text-xs text-ink/55">{formatDuration(sv.durationMin)}</span>
+                  <span className="font-semibold text-primary">
+                    {sv.priceFrom && <span className="text-xs font-normal text-ink/60">desde </span>}
+                    {formatMoney(sv.price)}
+                  </span>
                 </div>
               </div>
             </Link>
           ))}
         </div>
+        {extras.length > 0 && (
+          <div className="card mt-4 !p-5 md:mx-auto md:max-w-3xl">
+            <p className="text-sm font-semibold">Adicionales</p>
+            <p className="text-xs text-ink/55">Se suman a tu servicio al reservar.</p>
+            <ul className="mt-3 divide-y divide-primary/10 text-sm">
+              {extras.map((x) => (
+                <li key={x.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0">
+                    {x.name}
+                    <span className="ml-2 text-xs text-ink/55">+{formatDuration(x.durationMin)}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-primary">
+                    {x.priceFrom ? "desde " : ""}
+                    {formatMoney(x.price)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {/* Cómo reservar */}
@@ -190,22 +272,13 @@ export default async function Home() {
       {gallery.length > 0 && (
         <section id="galeria" className="mx-auto max-w-md px-5 pt-14 md:max-w-6xl md:px-8 md:pt-24">
           <SectionTitle kicker="Nuestro trabajo" title="Galería" />
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
-            {gallery.map((g, i) => (
-              <figure key={g.id} className={`group relative overflow-hidden rounded-2xl ${i % 5 === 0 ? "col-span-2 aspect-[16/10] md:col-span-1 md:aspect-square" : "aspect-square"}`}>
-                <img src={g.url} alt={g.caption || "Diseño de uñas"} loading="lazy" className="h-full w-full object-cover transition duration-500 md:group-hover:scale-105" />
-                {g.caption && (
-                  <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/70 to-transparent p-3 text-xs text-white">{g.caption}</figcaption>
-                )}
-              </figure>
-            ))}
-          </div>
+          <Gallery images={gallery.map((g) => ({ id: g.id, url: g.url, caption: g.caption }))} />
         </section>
       )}
 
       {/* Testimonios */}
       {testimonials.length > 0 && (
-        <section className="pt-14 md:pt-24">
+        <section id="opiniones" className="pt-14 md:pt-24">
           <div className="mx-auto max-w-md px-5 md:max-w-6xl md:px-8">
             <SectionTitle kicker="Opiniones" title="Clientas felices" />
           </div>
@@ -242,6 +315,24 @@ export default async function Home() {
               </div>
             )}
             {s.aboutText && <p className="whitespace-pre-line text-ink/80 md:text-lg md:leading-relaxed">{s.aboutText}</p>}
+          </div>
+        </section>
+      )}
+
+      {/* Preguntas frecuentes */}
+      {faqs.length > 0 && (
+        <section id="preguntas" className="mx-auto max-w-md px-5 pt-14 md:max-w-3xl md:px-8 md:pt-24">
+          <SectionTitle kicker="Resolvemos tus dudas" title="Preguntas frecuentes" />
+          <div className="space-y-2">
+            {faqs.map((f) => (
+              <details key={f.id} className="card group !p-0">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
+                  {f.question}
+                  <ChevronDown className="h-4 w-4 shrink-0 text-primary transition group-open:rotate-180" />
+                </summary>
+                <p className="whitespace-pre-line px-5 pb-4 text-sm text-ink/75">{f.answer}</p>
+              </details>
+            ))}
           </div>
         </section>
       )}
@@ -303,7 +394,15 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="mx-auto mt-12 max-w-md space-y-2 px-5 text-center text-xs text-ink/40 md:max-w-6xl md:py-10">
+      <footer className="mx-auto mt-12 max-w-md space-y-2 px-5 text-center text-xs text-ink/55 md:max-w-6xl md:py-10">
+        {lostLink && (
+          <p>
+            ¿Perdiste el enlace de tu cita?{" "}
+            <a href={lostLink} className="font-semibold text-primary underline-offset-2 hover:underline">
+              Pídelo por WhatsApp
+            </a>
+          </p>
+        )}
         <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <Link href="/terminos" className="underline-offset-2 hover:text-primary hover:underline">Términos y condiciones</Link>
           <Link href="/privacidad" className="underline-offset-2 hover:text-primary hover:underline">Política de datos personales</Link>
