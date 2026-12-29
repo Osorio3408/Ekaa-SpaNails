@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { formatDateLong, formatTime, localParts } from "@/lib/time";
+import { notifyAdmin } from "@/lib/notify";
 
 export async function POST(req) {
   const { token } = await req.json().catch(() => ({}));
@@ -16,6 +18,19 @@ export async function POST(req) {
       { status: 400 }
     );
   }
-  await prisma.appointment.update({ where: { id: appt.id }, data: { status: "CANCELLED" } });
+  await prisma.appointment.update({ where: { id: appt.id }, data: { status: "CANCELLED", cancelReason: "Cancelada por la clienta" } });
+
+  // Aviso a la administradora, con las clientas en lista de espera para ese día
+  const p = localParts(appt.start);
+  const waiting = await prisma.waitlistEntry.count({
+    where: { status: "ESPERANDO", OR: [{ preferredDate: p.dateStr }, { preferredDate: "" }] },
+  });
+  await notifyAdmin({
+    title: "Cita cancelada",
+    body: `${appt.clientName} canceló ${appt.serviceName} del ${formatDateLong(p.dateStr)} a las ${formatTime(p.min)}.${
+      waiting ? ` Hay ${waiting} clienta(s) en lista de espera.` : ""
+    }`,
+    url: waiting ? "/admin/recordatorios#espera" : `/admin?fecha=${p.dateStr}`,
+  });
   return NextResponse.json({ ok: true });
 }

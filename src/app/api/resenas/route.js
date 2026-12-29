@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { canReview, findReviewAppointment } from "@/lib/reviews";
+import { notifyAdmin } from "@/lib/notify";
 
 export async function POST(req) {
   const body = await req.json().catch(() => null);
@@ -26,5 +27,10 @@ export async function POST(req) {
     // Dos envíos al mismo tiempo: la restricción única evita duplicados
     return NextResponse.json({ error: "Ya recibimos tu reseña. ¡Gracias!" }, { status: 409 });
   }
+  await notifyAdmin({
+    title: `Nueva reseña ${"★".repeat(rating)}`,
+    body: `${name || a.clientName}: “${text.slice(0, 120)}”`,
+    url: "/admin/pagina?tab=opiniones",
+  });
   return NextResponse.json({ ok: true });
 }

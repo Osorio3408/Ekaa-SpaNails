@@ -60,7 +60,7 @@ export async function computeStats(key) {
   const today = todayStr();
   const range = (f, t) => ({ gte: toDate(f, 0), lt: toDate(addDays(t, 1), 0) });
 
-  const [appts, prevAppts, firstByPhone, reviews, upcoming, services] = await Promise.all([
+  const [appts, prevAppts, firstByPhone, reviews, upcoming, services, incomes, prevIncomes] = await Promise.all([
     prisma.appointment.findMany({ where: { start: range(r.from, r.to) }, orderBy: { start: "asc" } }),
     prisma.appointment.findMany({ where: { start: range(r.prevFrom, r.prevTo) } }),
     prisma.appointment.groupBy({ by: ["phone"], where: { status: { not: "CANCELLED" } }, _min: { start: true } }),
@@ -70,10 +70,24 @@ export async function computeStats(key) {
       select: { price: true, status: true },
     }),
     prisma.service.findMany({ select: { id: true, name: true } }),
+    prisma.income.findMany({ where: { date: { gte: r.from, lte: r.to } }, orderBy: [{ date: "desc" }, { id: "desc" }] }),
+    prisma.income.findMany({ where: { date: { gte: r.prevFrom, lte: r.prevTo } }, select: { amount: true } }),
   ]);
 
   const cur = summarize(appts);
   const prev = summarize(prevAppts);
+  // Ingresos totales = citas realizadas + otros ingresos (productos, propinas)
+  const otherIncome = incomes.reduce((t, i) => t + i.amount, 0);
+  const prevOther = prevIncomes.reduce((t, i) => t + i.amount, 0);
+  cur.totalIncome = cur.revenue + otherIncome;
+  prev.totalIncome = prev.revenue + prevOther;
+  // Abonos: recibidos y perdidos por inasistencia (Términos, numeral 8)
+  const deposits = {
+    received: appts.filter((a) => a.depositReceived).reduce((t, a) => t + a.depositAmount, 0),
+    lost: appts.filter((a) => a.depositReceived && a.status === "NOSHOW").reduce((t, a) => t + a.depositAmount, 0),
+    count: appts.filter((a) => a.depositReceived).length,
+  };
+  const discounts = appts.filter((a) => a.status !== "CANCELLED").reduce((t, a) => t + (a.discount || 0), 0);
 
   // ---- Ocupación: minutos agendados / minutos en que se atiende (hasta hoy) ----
   const occTo = r.to < today ? r.to : today;
@@ -203,7 +217,16 @@ export async function computeStats(key) {
     bucketBy,
     cur,
     prev,
-    changes: { revenue: change(cur.revenue, prev.revenue), done: change(cur.done, prev.done), avgTicket: change(cur.avgTicket, prev.avgTicket) },
+    changes: {
+      revenue: change(cur.revenue, prev.revenue),
+      totalIncome: change(cur.totalIncome, prev.totalIncome),
+      done: change(cur.done, prev.done),
+      avgTicket: change(cur.avgTicket, prev.avgTicket),
+    },
+    incomes,
+    otherIncome,
+    deposits,
+    discounts,
     occupancy,
     bookedMin,
     workMin,

@@ -2,20 +2,36 @@ import { prisma } from "./db";
 import { holidayMap } from "./holidays";
 import { addDays, hhmmToMin, localParts, toDate, weekdayOf } from "./time";
 
+const ACTIVE = ["PENDING", "CONFIRMED"];
+
+// Términos, numeral 6: si el comprobante del abono no llega en `proofHours`, el horario se libera.
+// Solo aplica a reservas en línea (las del panel quedan confirmadas) y cuando el estudio pide abono.
+export async function expirePending(settings) {
+  if (!settings?.autoExpirePending) return 0;
+  if (!(settings.payInfo || settings.depositAmount > 0)) return 0;
+  const cutoff = new Date(Date.now() - (settings.proofHours || 6) * 3600000);
+  const r = await prisma.appointment.updateMany({
+    where: { status: "PENDING", depositReceived: false, termsAcceptedAt: { not: null }, createdAt: { lt: cutoff } },
+    data: { status: "CANCELLED", cancelReason: "Vencida: no llegó el comprobante del abono a tiempo." },
+  });
+  return r.count;
+}
+
 export async function loadContext(fromStr, toStr) {
-  const [settings, workDays, breaks, closures, overrides, appts] = await Promise.all([
-    prisma.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } }),
+  const settings = await prisma.setting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+  await expirePending(settings);
+  const [workDays, breaks, closures, overrides, appts] = await Promise.all([
     prisma.workDay.findMany(),
     prisma.break.findMany(),
     prisma.closure.findMany({ where: { startDate: { lte: toStr }, endDate: { gte: fromStr } } }),
     prisma.holidayOverride.findMany(),
     prisma.appointment.findMany({
       where: {
-        status: { in: ["PENDING", "CONFIRMED"] },
+        status: { in: ACTIVE },
         start: { lt: toDate(addDays(toStr, 1), 0) },
         end: { gt: toDate(fromStr, 0) },
       },
-      select: { start: true, end: true },
+      select: { id: true, start: true, end: true, items: true, serviceId: true },
     }),
   ]);
   const holidays = holidayMap(Number(fromStr.slice(0, 4)), Number(toStr.slice(0, 4)));
@@ -27,7 +43,13 @@ export async function loadContext(fromStr, toStr) {
     openHolidays: new Set(overrides.map((o) => o.date)),
     holidays,
     appts,
+    buffer: Math.max(0, settings.bufferMin || 0),
   };
+}
+
+// Quita una cita del contexto (al reprogramar o editar, la cita no debe chocar consigo misma)
+export function withoutAppointment(ctx, id) {
+  return { ...ctx, appts: ctx.appts.filter((a) => a.id !== id) };
 }
 
 export function dayStatus(ctx, dateStr) {
@@ -43,30 +65,31 @@ export function dayStatus(ctx, dateStr) {
   return { open: true, day };
 }
 
+// Tramos ocupados del día en minutos: descansos, bloqueos por horas y citas
+// (las citas se amplían con el tiempo de limpieza a cada lado).
+function busyIntervals(ctx, dateStr) {
+  const wd = weekdayOf(dateStr);
+  const busy = [];
+  for (const b of ctx.breaks) if (b.weekday == null || b.weekday === wd) busy.push([hhmmToMin(b.start), hhmmToMin(b.end)]);
+  for (const c of ctx.closures) {
+    if (c.startDate <= dateStr && c.endDate >= dateStr && c.startMin != null) busy.push([c.startMin, c.endMin ?? 1440]);
+  }
+  const base = toDate(dateStr, 0).getTime();
+  const buf = ctx.buffer || 0;
+  for (const a of ctx.appts) {
+    busy.push([(a.start.getTime() - base) / 60000 - buf, (a.end.getTime() - base) / 60000 + buf]);
+  }
+  return busy;
+}
+
 export function slotsForDate(ctx, dateStr, durationMin, { ignoreNotice = false } = {}) {
   const st = dayStatus(ctx, dateStr);
   if (!st.open) return [];
-  const { settings } = ctx;
-  const wd = weekdayOf(dateStr);
   const dayStart = hhmmToMin(st.day.start);
   const dayEnd = hhmmToMin(st.day.end);
-
-  const busy = [];
-  for (const b of ctx.breaks) {
-    if (b.weekday == null || b.weekday === wd) busy.push([hhmmToMin(b.start), hhmmToMin(b.end)]);
-  }
-  for (const c of ctx.closures) {
-    if (c.startDate <= dateStr && c.endDate >= dateStr && c.startMin != null) {
-      busy.push([c.startMin, c.endMin ?? 1440]);
-    }
-  }
-  const base = toDate(dateStr, 0).getTime();
-  for (const a of ctx.appts) {
-    busy.push([(a.start.getTime() - base) / 60000, (a.end.getTime() - base) / 60000]);
-  }
-
-  const minStart = ignoreNotice ? 0 : Date.now() + settings.minNoticeHours * 3600000;
-  const step = settings.slotStepMin || 30;
+  const busy = busyIntervals(ctx, dateStr);
+  const minStart = ignoreNotice ? 0 : Date.now() + ctx.settings.minNoticeHours * 3600000;
+  const step = ctx.settings.slotStepMin || 30;
   const out = [];
   for (let t = dayStart; t + durationMin <= dayEnd; t += step) {
     if (toDate(dateStr, t).getTime() < minStart) continue;
@@ -77,11 +100,37 @@ export function slotsForDate(ctx, dateStr, durationMin, { ignoreNotice = false }
   return out;
 }
 
+// Ids de servicios de una cita guardada (las antiguas solo tienen serviceId)
+const itemIds = (a) => (Array.isArray(a.items) && a.items.length ? a.items.map((i) => i.id) : [a.serviceId]);
+
+// Reglas de cada servicio: hora mínima/máxima de inicio y máximo de veces por día.
+// Devuelve { from, to } (minutos) o null si ese día ya no se puede por el máximo diario.
+export function serviceWindow(ctx, dateStr, services) {
+  let from = 0;
+  let to = 24 * 60;
+  for (const s of services) {
+    if (s.startFrom) from = Math.max(from, hhmmToMin(s.startFrom));
+    if (s.startTo) to = Math.min(to, hhmmToMin(s.startTo));
+    if (s.maxPerDay > 0) {
+      const used = ctx.appts.filter((a) => localParts(a.start).dateStr === dateStr && itemIds(a).includes(s.id)).length;
+      if (used >= s.maxPerDay) return null;
+    }
+  }
+  return { from, to };
+}
+
+// Horas de inicio posibles para una selección de servicios (duración total + reglas de cada servicio)
+export function slotsForSelection(ctx, dateStr, sel, opts) {
+  const win = serviceWindow(ctx, dateStr, sel.services);
+  if (!win) return [];
+  return slotsForDate(ctx, dateStr, sel.durationMin, opts).filter((t) => t >= win.from && t <= win.to);
+}
+
 // ¿Cabe una cita de `durationMin` minutos que empieza en `startMin` ese día?
-// Revisa la cita completa (inicio a fin) contra el horario, los descansos, los bloqueos y las demás citas.
+// Revisa la cita completa (inicio a fin) contra el horario, las demás citas (con limpieza), los bloqueos y los descansos.
 // Devuelve null si cabe, o { kind, message } con el primer motivo por el que no cabe.
-// kind: "closed" | "hours" | "break" | "block" | "appointment"
-export function conflictAt(ctx, dateStr, startMin, durationMin) {
+// kind: "closed" | "hours" | "appointment" | "block" | "break" | "rule"
+export function conflictAt(ctx, dateStr, startMin, durationMin, services = []) {
   const endMin = startMin + durationMin;
   const st = dayStatus(ctx, dateStr);
   if (!st.open) return { kind: "closed", message: `Ese día no se atiende (${st.reason}).` };
@@ -100,10 +149,16 @@ export function conflictAt(ctx, dateStr, startMin, durationMin) {
   const overlaps = (s, e) => startMin < e && endMin > s;
   const span = `La cita iría de ${clock(startMin)} a ${clock(endMin)}`;
   const base = toDate(dateStr, 0).getTime();
+  const buf = ctx.buffer || 0;
   for (const a of ctx.appts) {
     const s = (a.start.getTime() - base) / 60000;
     const e = (a.end.getTime() - base) / 60000;
-    if (overlaps(s, e)) return { kind: "appointment", message: `${span} y se cruza con otra cita (de ${clock(s)} a ${clock(e)}).` };
+    if (overlaps(s - buf, e + buf)) {
+      return {
+        kind: "appointment",
+        message: `${span} y se cruza con otra cita (de ${clock(s)} a ${clock(e)}${buf ? `, más ${buf} min de limpieza` : ""}).`,
+      };
+    }
   }
   for (const c of ctx.closures) {
     if (c.startDate > dateStr || c.endDate < dateStr || c.startMin == null) continue;
@@ -118,10 +173,17 @@ export function conflictAt(ctx, dateStr, startMin, durationMin) {
     const e = hhmmToMin(b.end);
     if (overlaps(s, e)) return { kind: "break", message: `${span} y se cruza con el descanso "${b.label}" (de ${clock(s)} a ${clock(e)}).` };
   }
+  if (services.length) {
+    const win = serviceWindow(ctx, dateStr, services);
+    if (!win) return { kind: "rule", message: "Ese día ya se completó el máximo de uno de los servicios elegidos." };
+    if (startMin < win.from || startMin > win.to) {
+      return { kind: "rule", message: `Uno de los servicios solo se agenda con inicio entre ${clock(win.from)} y ${clock(win.to)}.` };
+    }
+  }
   return null;
 }
 
-function clock(min) {
+export function clock(min) {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
   const h12 = h % 12 === 0 ? 12 : h % 12;
@@ -146,7 +208,6 @@ export function workMinutes(ctx, dateStr) {
   for (const c of ctx.closures) {
     if (c.startDate <= dateStr && c.endDate >= dateStr && c.startMin != null) off.push([c.startMin, c.endMin ?? 1440]);
   }
-  // Une los tramos que se cruzan y descuenta solo lo que cae dentro del horario
   off.sort((a, b) => a[0] - b[0]);
   let blocked = 0;
   let cur = null;
