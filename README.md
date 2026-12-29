@@ -26,23 +26,54 @@ en Vercel.
   de días o en un calendario del mes. `/reservar?servicio=<id>` abre con ese servicio marcado.
 - **Aceptación de términos:** casilla obligatoria de Términos y Política de datos, y casilla
   opcional y separada para autorizar fotos. Cada cita guarda fecha, hora y versión aceptada.
-- **Su cita (`/cita/<código>`):** datos de la cita, guardar en Google Calendar, copiar datos del
-  abono, escribir por WhatsApp, reprogramar o cancelar (con la anticipación mínima configurada).
-- **Reseña (`/resena/<código>`):** estrellas, comentario y nombre opcional, después de la cita.
-- **Documentos legales:** `/terminos` y `/privacidad`, con los datos y plazos tomados de Ajustes.
+  Los **adicionales** (servicios marcados como "extra") se muestran aparte y no se reservan solos.
+  Los precios pueden mostrarse como "desde". Hay **código de descuento**, **cumpleaños** opcional
+  y **lista de espera** cuando no hay la hora que quiere. `/reservar?ref=<código>` registra quién la refirió.
+- **Aceptación de términos:** casilla obligatoria de Términos y Política de datos, y casilla
+  opcional y separada para autorizar fotos. Cada cita guarda fecha, hora y versión aceptada.
+- **Su cita (`/cita/<código>`):** datos de la cita, guardar en Google Calendar o en cualquier
+  calendario (archivo `.ics` con 2 alarmas), datos del abono con botón de copiar por línea y QR,
+  **subir el comprobante** y una **foto de referencia** del diseño (almacenamiento privado),
+  progreso del plan de fidelidad, reprogramar (hasta el límite configurado) o cancelar, y
+  "Reservar otra vez".
+- **Reseña (`/resena/<código>`):** estrellas, comentario y nombre opcional. Con 5 estrellas
+  invita a publicarla también en Google.
+- **Página principal:** preguntas frecuentes, calificación promedio, galería con visor a pantalla
+  completa, enlace "¿Perdiste el enlace de tu cita?", datos para Google (JSON-LD), `sitemap.xml`
+  y `robots.txt`.
+- **Documentos legales:** `/terminos` y `/privacidad` (versión 1.1), con los datos y plazos tomados de Ajustes.
 
 ### Para la administradora (`/admin`)
-Se entra con el ícono de usuario de la página o en `/admin`, con la clave `ADMIN_PASSWORD`.
+Se entra con el ícono de usuario de la página o en `/admin`. La primera clave es `ADMIN_PASSWORD`;
+después se cambia en **Ajustes → Seguridad** (se guarda cifrada en la base de datos). Tras 5
+intentos fallidos el acceso se bloquea 15 minutos. "Cerrar sesión en todos los dispositivos"
+invalida cualquier sesión abierta.
+
+En el celular, la barra inferior tiene **Agenda, Recordar, Clientas, Análisis y Más**; en
+computador, el menú lateral muestra todas las secciones.
 
 | Sección | Qué hace |
 |---|---|
-| **Agenda** | Vista por día o calendario del mes. Citas pendientes con botón para verlas y confirmarlas. Confirmar, marcar realizada o no asistió, cancelar. Crear citas manuales. En citas pasadas: copiar o enviar por WhatsApp el enlace de reseña. |
-| **Análisis** | Panel por periodo (este mes, mes pasado, 30/90 días, año): ingresos, citas, ticket promedio con comparación contra el periodo anterior, ocupación de la agenda, inasistencias, cancelaciones, clientas nuevas, reseñas, próximos 7 días, gráficas por día/semana/mes, días y horas pico, servicios y clientas top, y recomendaciones automáticas. |
-| **Recordar** | Citas de hoy y los próximos 2 días, por día. Un toque abre WhatsApp con el recordatorio listo. |
-| **Servicios** | Nombre, foto, descripción, duración (horas y minutos), precio, orden y visibilidad. La duración es el tiempo que se aparta en la agenda y se suma cuando se eligen varios servicios. |
-| **Página** | Portada (fondo, logo, color del texto, frases, promoción), "Sobre nosotras", redes, mapa, galería y opiniones. Las reseñas de clientas llegan ocultas hasta publicarlas. |
+| **Agenda** | Vistas lista, horas (cuadrícula del día), semana y mes. Pendientes con botón "Confirmar" que abre WhatsApp. Registrar abono, ver comprobante y foto de referencia, enviar términos, editar o reenviar el enlace, bloqueo rápido de horas. Crear citas manuales (pueden saltarse horario, descansos y bloqueos, nunca otra cita). |
+| **Clientas** | Búsqueda, ficha con historial, notas, cumpleaños, código de referido y **borrado de datos** (anonimiza y conserva solo valores contables). |
+| **Recordar** | Recordatorios de hoy y los próximos días, "Invitar a volver" según las semanas de cada servicio, cumpleaños y lista de espera. |
+| **Análisis** | Ingresos (citas, abonos, otros ingresos, descuentos), citas, ticket promedio, ocupación, inasistencias, clientas nuevas, gráficas, servicios y clientas top, recomendaciones. Exporta a CSV (Excel). |
+| **Servicios** | Nombre, foto, descripción, duración, precio ("desde"), adicional, semanas para volver y opciones avanzadas: hora mínima/máxima de inicio, máximo por día y si se reserva en línea. |
+| **Promociones** | Códigos de descuento (valor o %, vigencia, usos), plan de fidelidad, premio por referido, mensaje de cumpleaños y enlace de reseñas de Google. |
+| **Página** | Portada, "Sobre nosotras", redes, mapa, galería, opiniones y preguntas frecuentes. |
 | **Horario** | Horario por día, descansos, bloqueos y vacaciones, y festivos de Colombia (se pueden abrir). |
-| **Ajustes** | Nombre, dirección, WhatsApp, abono, colores, reglas de reserva, datos legales e historial de clientas. |
+| **Ajustes** | Lista "Antes de publicar", avisos al celular, seguridad, copia de seguridad, errores recientes, datos del salón, abono (con QR), tiempo de limpieza entre citas, protección de la agenda (pendientes por celular, vencimiento, reprogramaciones, inasistencias) y datos legales. |
+
+### Automático
+- **Tarea diaria** (Vercel Cron, 6:00 a. m. de Colombia, `/api/cron/diario`): cancela pendientes sin
+  abono vencidas, anonimiza datos de más de 2 años, guarda una copia de seguridad semanal y avisa
+  de las citas del día. Las pendientes también vencen al consultar la agenda.
+- **Avisos push** al celular de la administradora cuando llega una reserva, una cancelación, un
+  comprobante o una reseña (y por correo con Resend, opcional).
+- **Errores:** los errores del sitio se guardan en **Ajustes → Errores recientes**.
+- **Visitas:** Vercel Web Analytics (sin cookies).
+- **Choques de horario:** cada reserva bloquea el día en la base de datos mientras se guarda, así
+  dos clientas no pueden tomar la misma hora al mismo tiempo.
 
 Las fotos que se suben se convierten a **WebP** (calidad 90, máx. 2000 px). Los SVG se guardan tal cual.
 
@@ -87,6 +118,13 @@ Si cambias `prisma/schema.prisma`, vuelve a ejecutar `npm run db:push`. Si Prism
 posible pérdida de datos por una columna única nueva, revisa el cambio y usa
 `npx prisma db push --accept-data-loss` solo si estás seguro de que no se borra nada.
 
+### Pruebas
+```
+npm test
+```
+Prueba la lógica de la agenda (horario, descansos, bloqueos, varias citas, limpieza, festivos,
+reglas por servicio) sin tocar la base de datos.
+
 ### Antes de publicar
 ```
 npm run build
@@ -106,6 +144,16 @@ Debe terminar sin errores. Genera la carpeta `.next`, que **no se sube**: Vercel
 | `SUPABASE_URL` | `https://<proyecto>.supabase.co` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API Keys → clave **secret** (`sb_secret_...`) |
 | `NEXT_PUBLIC_SITE_URL` | Dirección pública, ej. `https://ekaa-spa-nails.vercel.app` (en local: `http://localhost:3000`) |
+| `CRON_SECRET` | Texto aleatorio. Vercel lo usa para llamar la tarea diaria; sin él la tarea responde 401 |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Clave pública de avisos push (`npx web-push generate-vapid-keys`) |
+| `VAPID_PRIVATE_KEY` | Clave privada de avisos push (secreta) |
+| `VAPID_SUBJECT` | `mailto:` con un correo de contacto |
+| `RESEND_API_KEY` | Opcional. Avisos por correo ([resend.com](https://resend.com), gratis 3.000/mes) |
+| `ADMIN_NOTIFY_EMAIL` | Opcional. Correo que recibe los avisos |
+| `RESEND_FROM` | Opcional. Remitente; sin dominio propio usa `onboarding@resend.dev` |
+
+`SESSION_SECRET` es **obligatorio** en producción y debe tener 32 caracteres o más: sin él el
+panel no deja entrar.
 
 No uses la cadena "Direct connection" (`db.xxxx.supabase.co`): solo funciona por IPv6 y falla en
 la mayoría de redes.
@@ -130,17 +178,23 @@ Los mensajes de commit siguen [Conventional Commits](https://www.conventionalcom
 
 ### 2. Proyecto en Vercel
 1. En [vercel.com](https://vercel.com): **Add New → Project** → importa el repositorio.
-2. En **Settings → Environment Variables** pega las 7 variables de la tabla.
+2. En **Settings → Environment Variables** pega las variables de la tabla (las de Resend son opcionales).
 3. **Deploy**. Cada `git push` a `main` vuelve a publicar la página automáticamente.
+4. En **Analytics** pulsa **Enable** (Web Analytics, plan gratis).
+5. La tarea diaria se configura sola desde `vercel.json` (pestaña **Settings → Cron Jobs**).
 
 Si agregas o cambias variables después de publicar, usa **Deployments → ⋯ → Redeploy**.
 
-### 3. Antes de abrir al público
-- Llena en **Ajustes → Datos legales** el titular, el documento (C.C. o NIT) y el correo.
-- Cambia los datos de prueba: WhatsApp, dirección y datos del abono (**Ajustes**), promoción
-  (**Página → Contenido**), opiniones (**Página → Opiniones**) y citas de prueba (**Agenda**).
-- Cambia `ADMIN_PASSWORD` por una clave larga. El panel no limita los intentos fallidos.
-- Haz revisar los Términos y la Política de datos por un abogado (ver notas en `src/lib/legal.js`).
+### 3. Avisos en el celular
+1. Abre `https://<tu-página>/admin` en el celular.
+2. **iPhone:** en Safari, Compartir → **Agregar a inicio**, y abre el panel desde ese ícono
+   (iOS solo permite avisos así, desde iOS 16.4). **Android:** sirve Chrome directamente.
+3. **Ajustes → Avisos en este celular → Activar** y acepta el permiso.
+
+### 4. Antes de abrir al público
+Sigue la lista **Ajustes → Antes de publicar**: datos legales, WhatsApp, dirección, abono, borrar
+datos de prueba, cambiar la clave y activar los avisos. Haz revisar los Términos y la Política de
+datos por un abogado (ver notas en `src/lib/legal.js`).
 
 ---
 
@@ -156,7 +210,10 @@ Si agregas o cambias variables después de publicar, usa **Deployments → ⋯ �
 
 ## Notas
 - Zona horaria fija de Colombia (UTC-5). Los festivos de Colombia se calculan solos.
-- Las citas nuevas quedan "Pendientes" y bloquean el horario hasta que se confirmen o cancelen.
+- Las citas nuevas quedan "Pendientes" y bloquean el horario hasta que se confirmen, se cancelen o
+  venzan (si se pide abono y no se confirma en las horas configuradas).
+- Los comprobantes, fotos de referencia y copias de seguridad van al bucket privado `privado` de
+  Supabase (se crea solo) y se ven con enlaces temporales. Las fotos públicas van en `media`.
 - Los recordatorios y los enlaces de reseña se envían con un toque desde el panel (la API
   automática de WhatsApp es de pago).
 - Si cambias el fondo de los Términos, sube `TERMS_VERSION` y `LEGAL_UPDATED` en `src/lib/legal.js`.

@@ -67,17 +67,28 @@ Antes de confirmar debe marcar la casilla de **Términos y condiciones y Políti
 
 Sin marcar la casilla de términos no se puede confirmar. La app guarda la fecha, hora y versión de los términos que aceptó.
 
+En este paso también puede, si quiere:
+
+- Escribir un **código de descuento** y tocar **Aplicar**. El total se actualiza al instante.
+- Elegir el **día y mes de su cumpleaños**, para recibir el saludo o beneficio que configures.
+
+Si en el paso 2 no encuentra la hora que quiere, puede anotarse en la **lista de espera** con su nombre, celular y el día que prefiere, y tocar **Avísame**.
+
 <img src="manual/07-reservar-datos.webp" width="300" alt="Datos de la clienta">
 
 ### 7. Cita agendada
 
 La clienta ve la confirmación con todos los datos de su cita y puede:
 
-- **Guardar en mi calendario**: agrega la cita a Google Calendar.
-- **Copiar datos** del abono, para pegarlos en la app del banco.
-- **Enviar comprobante por WhatsApp**: abre el chat del estudio con un mensaje listo.
+- **Google Calendar** o **iPhone / otro**: guarda la cita en su calendario, con recordatorios un día antes y dos horas antes.
+- **Copiar** los datos del abono (todos juntos o línea por línea, por ejemplo solo el número de cuenta) y ver el **código QR** de pago si lo subiste.
+- **Subir comprobante**: sube la foto de la transferencia. Te llega un aviso al celular.
+- **Subir foto de referencia**: una foto del diseño que quiere. Solo tú la ves.
+- **Escribir por WhatsApp**: abre el chat del estudio con un mensaje listo.
 
-La cita queda en estado **Pendiente de confirmar** hasta que la administradora la confirme. Ese horario ya queda apartado y nadie más lo puede tomar.
+Si tienes activo el plan de fidelidad, ve en qué visita va (por ejemplo "Visita 3 de 8") y qué premio recibe.
+
+La cita queda en estado **Pendiente de confirmar** hasta que la administradora la confirme. Ese horario ya queda apartado y nadie más lo puede tomar. Si pides abono y la cita no se confirma en las horas configuradas, **se cancela sola** y el horario se libera (se puede apagar en Ajustes).
 
 <img src="manual/08-cita-confirmada.webp" width="300" alt="Cita agendada">
 
@@ -89,8 +100,12 @@ La cita queda en estado **Pendiente de confirmar** hasta que la administradora l
 
 Desde el enlace de su cita, la clienta tiene dos botones:
 
-- **Cambiar**: vuelve al paso de día y hora con el mismo servicio. Al confirmar, la cita anterior se cancela sola y el abono pasa a la nueva. Solo funciona con la anticipación configurada (por defecto 12 horas antes). Después, la app le pide escribir por WhatsApp.
-- **Cancelar**: abre una ventana que le explica qué pasa con su abono y le pide confirmar.
+- **Cambiar**: vuelve al paso de día y hora con el mismo servicio. Al confirmar, la cita anterior se cancela sola y el abono pasa a la nueva. Solo funciona con la anticipación configurada (por defecto 12 horas antes) y las veces permitidas (por defecto 1). Después, la app le pide escribir por WhatsApp.
+- **Cancelar**: abre una ventana que le explica qué pasa con su abono y le pide confirmar. Te llega un aviso al celular.
+
+Cuando la cita ya pasó, el enlace muestra **Reservar otra vez**, con los mismos servicios marcados.
+
+Si una clienta pierde su enlace, la página principal tiene abajo **¿Perdiste el enlace de tu cita? Pídelo por WhatsApp**. Desde la agenda puedes reenviárselo.
 
 <img src="manual/09-cita-cancelar.webp" width="300" alt="Cancelar cita">
 
@@ -100,7 +115,9 @@ Desde el enlace de su cita, la clienta tiene dos botones:
 
 ### 8. Entrar al panel
 
-Desde el ícono de usuario de la página principal, o en `/admin`. Se entra con la clave del estudio. El ojo permite ver la clave mientras se escribe.
+Desde el ícono de usuario de la página principal, o en `/admin`. Se entra con la clave del estudio. El ojo permite ver la clave mientras se escribe. Después de 5 intentos fallidos, el ingreso se bloquea 15 minutos.
+
+En el celular, la barra de abajo tiene **Agenda, Recordar, Clientas, Análisis y Más**. En **Más** están Servicios, Promociones, Página, Horario y Ajustes.
 
 <img src="manual/10-admin-ingreso.webp" width="300" alt="Ingreso al panel">
 
@@ -109,9 +126,17 @@ Desde el ícono de usuario de la página principal, o en `/admin`. Se entra con 
 Es la pantalla principal. Arriba aparece un recuadro amarillo con las **citas pendientes por confirmar**, con la fecha y la hora de cada una:
 
 - **Ver** lleva a la cita en la agenda.
-- **Confirmar** la confirma de inmediato (hazlo cuando recibas el comprobante del abono).
+- **Confirmar** la confirma y abre WhatsApp con el mensaje de confirmación listo para enviar.
 
-Debajo está la agenda del día, con flechas para pasar de día y **Ir a hoy**. En cada cita:
+Debajo está la agenda del día, con flechas para pasar de día y **Ir a hoy**. Arriba eliges la vista: **Lista**, **Horas** (el día en una cuadrícula; toca un espacio libre para crear una cita a esa hora), **Semana** o **Mes**. Con **Bloquear un rato este día** apartas un rato rápido (por ejemplo, una diligencia).
+
+En cada cita, además de los botones de la tabla, puedes:
+
+- **Abono**: anota el valor recibido (y, si está pendiente, confírmala de una vez). Cuenta en Análisis.
+- Ver el **comprobante** y la **foto de referencia** que subió la clienta.
+- **Enviar términos** por WhatsApp (para citas creadas por ti).
+- **Editar** la cita (servicios, día, hora, datos) o **reenviar el enlace**.
+- Ver si la cita lleva el **premio de fidelidad** y cuánto falta para que venza una pendiente.
 
 | Botón | Para qué |
 |---|---|
@@ -127,13 +152,19 @@ Debajo está la agenda del día, con flechas para pasar de día y **Ir a hoy**. 
 
 ### 10. Vista de calendario
 
-Con **Calendario** se ve el mes completo. Cada día con citas muestra cuántas tiene, un punto amarillo si hay pendientes, y los festivos se ven en dorado. Al tocar un día, sus citas aparecen debajo.
+Con **Mes** se ve el mes completo. Cada día con citas muestra cuántas tiene, un punto amarillo si hay pendientes, y los festivos se ven en dorado. Al tocar un día, sus citas aparecen debajo.
 
 <img src="manual/12-admin-calendario.webp" width="300" alt="Calendario del mes">
 
 ### 11. Recordatorios
 
 En **Recordar** están las citas de hoy, mañana y pasado mañana, agrupadas por día. Al tocar **Enviar** se abre WhatsApp con el recordatorio escrito (incluye la hora, la dirección, la tolerancia y el enlace de la cita). La app marca cuáles ya se enviaron.
+
+Más abajo:
+
+- **Invitar a volver**: clientas a las que ya les toca su próxima cita, según las semanas que pusiste en cada servicio (por ejemplo, semipermanente cada 3 semanas).
+- **Cumpleaños**: clientas que cumplen esta semana, con el mensaje listo.
+- **Lista de espera**: clientas que pidieron aviso si se libera un cupo. Escríbeles cuando alguien cancele.
 
 <img src="manual/14-admin-recordatorios.webp" width="300" alt="Recordatorios">
 
@@ -146,13 +177,22 @@ En **Análisis** ves cómo va el estudio. Arriba eliges el periodo: este mes, me
 - **Próximos 7 días**: citas agendadas, valor por cobrar y cuántas siguen sin confirmar.
 - **Gráficas**: ingresos en el tiempo, días y horas con más citas, servicios más pedidos y clientas que más te visitan.
 
-> Los ingresos cuentan solo las citas marcadas como **Realizada**. Marca cada cita al terminarla para que los datos sean exactos.
+- **Otros ingresos**: anota ventas que no son citas (por ejemplo, productos). Se suman al total.
+- **Exportar**: descarga las citas o los ingresos del periodo en un archivo que abre Excel.
+
+> Los ingresos cuentan solo las citas marcadas como **Realizada**, más los abonos de inasistencias y los otros ingresos. Marca cada cita al terminarla para que los datos sean exactos.
 
 <img src="manual/22-admin-analisis.webp" width="300" alt="Análisis del negocio">
 
 ---
 
 ## Parte 4 · Después de la cita: pedir y publicar la reseña
+
+### 12A. Clientas
+
+En **Clientas** buscas por nombre o celular. Cada ficha muestra el historial de citas, visitas, inasistencias y lo gastado. Puedes guardar **notas** (alergias, preferencias), el **cumpleaños**, y ver su **enlace de referido** para que invite amigas.
+
+Si una clienta pide borrar sus datos, entra a su ficha y usa **Eliminar datos** (escribe ELIMINAR para confirmar). Se borran su nombre, celular, notas y archivos; solo quedan los valores de las citas para la contabilidad.
 
 ### 13. Pedir la reseña
 
@@ -173,6 +213,8 @@ La clienta abre el enlace, toca las estrellas, escribe su experiencia y, si quie
 
 Cada cita admite una sola reseña. El enlace de reseña solo sirve para opinar: no permite cambiar ni cancelar la cita.
 
+Si la clienta da 5 estrellas y configuraste el enlace de Google en **Promociones**, se le invita a publicar la reseña también en Google (el texto se copia solo).
+
 ### 15. Revisar y publicar la reseña
 
 Las reseñas llegan **ocultas** a **Página → Opiniones**. La pestaña muestra un número amarillo con las nuevas. Para publicarla, activa **Visible** y toca **Guardar**. Puedes corregir errores de ortografía, pero no cambies el sentido de la opinión. Si no quieres publicarla, déjala oculta o elimínala con el ícono de la papelera.
@@ -189,7 +231,22 @@ Cuando la reseña ya existe, la cita en la agenda muestra sus estrellas y si est
 
 Nombre, foto, descripción, precio, orden, si está visible para las clientas y **cuánto se demora** (en horas y minutos).
 
-**La duración define cuánto tiempo se aparta en la agenda.** Cuando una clienta elige varios servicios, las duraciones se suman: por ejemplo, Manicure clásico (1 h) + Pedicure spa (1 h 15 min) aparta 2 h 15 min seguidas. Pon tiempos realistas e incluye el tiempo de limpieza si lo necesitas, para que no se te crucen las citas.
+**La duración define cuánto tiempo se aparta en la agenda.** Cuando una clienta elige varios servicios, las duraciones se suman: por ejemplo, Manicure clásico (1 h) + Pedicure spa (1 h 15 min) aparta 2 h 15 min seguidas. Pon tiempos realistas. El tiempo de limpieza entre citas se configura una sola vez en **Ajustes**.
+
+Otras opciones de cada servicio:
+
+- **Precio "desde"**: muestra "desde $50.000" cuando el valor depende del diseño.
+- **Adicional**: por ejemplo "Retiro" o "Decoración". Se muestra aparte y no se puede reservar solo.
+- **Volver en (semanas)**: para la lista "Invitar a volver".
+- **Opciones avanzadas**: hora mínima y máxima de inicio, máximo de veces por día y si se puede reservar en línea (si no, solo tú lo agendas).
+
+### 16A. Promociones
+
+- **Códigos de descuento**: valor fijo o porcentaje, con fecha de inicio y fin, número de usos y monto mínimo.
+- **Fidelidad**: cada cuántas visitas hay premio y cuál es. La agenda te avisa qué cita lo lleva.
+- **Referidos**: el premio para quien recomienda. Cada clienta tiene su enlace en su ficha.
+- **Cumpleaños**: el mensaje que se envía desde Recordar.
+- **Reseñas de Google**: el enlace para pedir reseñas en tu perfil de Google.
 
 <img src="manual/18-admin-servicios.webp" width="300" alt="Servicios">
 
@@ -204,13 +261,20 @@ Nombre, foto, descripción, precio, orden, si está visible para las clientas y 
 
 ### 18. Página web
 
-En **Página → Contenido** se cambia lo que ven las clientas en la página principal: fondo de la portada, logo, color del texto, frases, promoción, "Sobre nosotras", redes y mapa. En **Galería** se suben las fotos de trabajos. Las fotos se convierten solas a WebP para que carguen rápido.
+En **Página → Contenido** se cambia lo que ven las clientas en la página principal: fondo de la portada, logo, color del texto, frases, promoción, "Sobre nosotras", redes y mapa. En **Galería** se suben las fotos de trabajos. Las fotos se convierten solas a WebP para que carguen rápido. En **Preguntas** escribes las preguntas frecuentes que aparecen en la página (con **Agregar 6 preguntas sugeridas** tienes un punto de partida).
 
 <img src="manual/20-admin-pagina.webp" width="300" alt="Página web">
 
 ### 19. Ajustes y datos legales
 
-En **Ajustes** están el nombre, la dirección, el WhatsApp, los datos del abono, los colores, las reglas de reserva y el historial de **Clientas**.
+En **Ajustes** están:
+
+- **Antes de publicar**: una lista de lo que falta (datos legales, WhatsApp, borrar datos de prueba, cambiar la clave, activar avisos).
+- **Avisos en este celular**: actívalos para enterarte al instante de reservas, cancelaciones, comprobantes y reseñas. En iPhone, primero agrega el panel a la pantalla de inicio (Safari → Compartir → Agregar a inicio) y ábrelo desde ese ícono.
+- **Seguridad**: cambiar la clave y cerrar la sesión en todos los dispositivos.
+- **Copia de seguridad**: descarga todos los datos. La app guarda una copia sola cada semana.
+- **Errores recientes**: si algo falla, aparece aquí para que el desarrollador lo revise.
+- El nombre, la dirección, el WhatsApp, los datos del abono y su **código QR**, los colores, las reglas de reserva, el **tiempo de limpieza entre citas** y la **protección de la agenda**: cuántas citas pendientes puede tener un mismo celular, si las pendientes sin abono vencen solas, cuántas veces se puede reprogramar y cuántas inasistencias bloquean la reserva en línea.
 
 La sección **Datos legales y reglas de las citas** alimenta los Términos y la Política de datos. Es obligatorio llenar el **titular, el documento (C.C. o NIT) y el correo** antes de publicar. Aquí también se ajustan el valor del abono, las horas para enviar el comprobante, la tolerancia por llegada tarde, los minutos que cuentan como inasistencia y los días de garantía.
 
@@ -229,7 +293,7 @@ La sección **Datos legales y reglas de las citas** alimenta los Términos y la 
 ## Preguntas frecuentes
 
 **¿Qué pasa si una clienta no envía el comprobante del abono?**
-La cita queda pendiente. Según los términos, después del plazo configurado (por defecto 6 horas) puedes cancelarla desde la agenda para liberar el horario. Avísale antes por WhatsApp.
+La cita queda pendiente. Después del plazo configurado (por defecto 6 horas) se cancela sola y el horario se libera. La tarjeta de la cita muestra cuánto falta. Si prefieres hacerlo a mano, apaga "Liberar sola la cita si no llega el abono" en **Ajustes → Protección de la agenda**.
 
 **¿Una clienta puede reservar varios servicios en la misma cita?**
 Sí, hasta 5. Se hacen uno tras otro y la cita dura la suma de las duraciones. Al reprogramar, la cita conserva los mismos servicios.
@@ -241,7 +305,10 @@ No. Apenas se reserva, el horario desaparece para las demás, aunque la cita sig
 No. Solo dejan su nombre y celular. Su enlace de cita es su forma de acceder.
 
 **¿Qué hago si una clienta pide borrar sus datos?**
-La Política de datos le da ese derecho. Debes responder en máximo 15 días hábiles. Escríbele al desarrollador para eliminarlos de la base de datos si no hay una obligación legal de conservarlos.
+La Política de datos le da ese derecho. Debes responder en máximo 15 días hábiles. Entra a **Clientas**, abre su ficha y usa **Eliminar datos**. Además, la app borra sola los datos de clientas sin citas hace más de 2 años.
 
 **¿Cómo agrego una cita que me pidieron por WhatsApp?**
-En **Agenda → + Nueva cita**. Esas citas quedan confirmadas de una vez. Como no pasan por la casilla de términos, envíale a la clienta el enlace de los términos (`/terminos`) por WhatsApp.
+En **Agenda → + Nueva cita** (o tocando un espacio libre en la vista **Horas**). Esas citas quedan confirmadas de una vez. Como no pasan por la casilla de términos, usa **Enviar términos** en la tarjeta de la cita. Si necesitas agendar fuera del horario o en un descanso, marca **Agendar de todas formas**: nunca permite cruzarse con otra cita.
+
+**¿Las clientas pueden saturar la agenda con reservas falsas?**
+Cada celular puede tener pocas citas pendientes a la vez (por defecto 2), y quien acumula inasistencias debe agendar por WhatsApp. Ajusta estos números en **Ajustes → Protección de la agenda**.
