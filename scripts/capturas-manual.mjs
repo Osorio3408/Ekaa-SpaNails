@@ -51,24 +51,36 @@ async function cleanup() {
 async function shot(page, name, { full = false } = {}) {
   await sleep(500);
   const file = path.join(OUT, `${name}.webp`);
+  // En capturas de página completa, la barra de menú fija del panel quedaría en la mitad de la imagen
+  const style = full ? await page.addStyleTag({ content: "nav.fixed{display:none!important}" }) : null;
   await page.screenshot({ path: file, type: "webp", quality: 82, fullPage: full });
-  log.push(`ok ${file}`);
+  if (style) await style.evaluate((el) => el.remove());
+  // Aviso si la página quedó más ancha que el celular (algo se desborda)
+  const w = await page.evaluate(() => document.documentElement.scrollWidth);
+  log.push(`ok ${file}${w > 400 ? ` · AVISO: ancho ${w}px` : ""}`);
 }
 
 async function go(page, url) {
   await page.goto(BASE + url, { waitUntil: "networkidle2", timeout: 120000 });
 }
 
+// Los clics se hacen directo sobre el elemento (no por coordenadas), porque la barra fija
+// de "Continuar" en celular tapa los elementos de la parte de abajo de la pantalla.
 async function clickText(page, selector, text) {
   const handles = await page.$$(selector);
   for (const h of handles) {
     const t = await h.evaluate((el) => el.textContent || "");
     if (t.includes(text)) {
-      await h.click();
+      await h.evaluate((el) => el.click());
       return true;
     }
   }
   throw new Error(`No encontré "${text}" en ${selector}`);
+}
+
+async function domClick(page, selector) {
+  await page.waitForSelector(selector, { timeout: 60000 });
+  await page.$eval(selector, (el) => el.click());
 }
 
 (async () => {
@@ -87,9 +99,31 @@ async function clickText(page, selector, text) {
     await shot(page, "02-servicios");
 
     await go(page, "/reservar");
+    // Elige dos servicios para mostrar la suma de duración y precio
+    await page.waitForSelector('main button[role="checkbox"]');
+    // Si la página aún no termina de cargar (React sin activar), el clic no hace nada: se reintenta.
+    const pick = async (index) => {
+      for (let i = 0; i < 30; i++) {
+        const ok = await page.$$eval(
+          'main button[role="checkbox"]',
+          (els, n) => {
+            const el = els[Math.min(n, els.length - 1)];
+            if (el.getAttribute("aria-checked") !== "true") el.click();
+            return el.getAttribute("aria-checked") === "true";
+          },
+          index
+        );
+        if (ok) return;
+        await sleep(1000);
+      }
+      throw new Error("No se pudo marcar el servicio " + index);
+    };
+    await pick(0);
+    await pick(3);
+    await sleep(500);
     await shot(page, "03-reservar-servicio");
 
-    await page.click("main button.card");
+    await clickText(page, "button", "Continuar");
     await page.waitForSelector('[role="tablist"]', { timeout: 60000 });
     await page.evaluate(() => localStorage.removeItem("ekaa-vista-dias"));
     await shot(page, "04-reservar-dias");
@@ -98,10 +132,12 @@ async function clickText(page, selector, text) {
     await page.waitForSelector('button[aria-label^="Elegir"]');
     await shot(page, "05-reservar-calendario");
 
-    await page.click('button[aria-label^="Elegir"]');
+    await domClick(page, 'button[aria-label^="Elegir"]');
     await page.waitForSelector("#horas button");
-    await page.click("#horas button");
-    await sleep(600);
+    await sleep(800); // deja terminar el desplazamiento automático hasta las horas
+    await domClick(page, "#horas button");
+    await page.waitForSelector('#horas button[aria-pressed="true"]');
+    await sleep(500);
     await shot(page, "06-reservar-hora");
 
     await clickText(page, "button", "Continuar");
@@ -110,8 +146,8 @@ async function clickText(page, selector, text) {
     await page.type("#phone", "300 000 0000");
     await page.type("#notes", "Francés con un detalle dorado");
     const boxes = await page.$$('input[type="checkbox"]');
-    await boxes[0].click();
-    await boxes[1].click();
+    await boxes[0].evaluate((el) => el.click());
+    await boxes[1].evaluate((el) => el.click());
     await shot(page, "07-reservar-datos", { full: true });
 
     await clickText(page, "button", "Confirmar cita");
@@ -163,10 +199,13 @@ async function clickText(page, selector, text) {
     await go(page, "/admin/recordatorios");
     await shot(page, "14-admin-recordatorios");
 
+    await go(page, "/admin/analisis?periodo=90d");
+    await shot(page, "22-admin-analisis", { full: true });
+
     // ---------------- CLIENTA: deja su reseña ----------------
     await page.deleteCookie({ name: "admin_session", url: BASE });
     await go(page, `/resena/${past.reviewToken}`);
-    await page.click('button[aria-label="5 estrellas"]');
+    await domClick(page, 'button[aria-label="5 estrellas"]');
     await page.type("#text", "¡Me encantó! Las uñas quedaron perfectas y la atención fue súper amable. Ya agendé mi próxima cita.");
     await page.type("#name", "Laura M.");
     await shot(page, "15-resena-formulario", { full: true });
