@@ -2,8 +2,14 @@ import Link from "next/link";
 import {
   ArrowDownRight, ArrowUpRight, CalendarCheck, CalendarClock, Gauge, Lightbulb, Minus, Receipt, Star, UserCheck, UserPlus, UserX, Wallet,
 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { PERIODS, computeStats } from "@/lib/analytics";
-import { formatDateShort, formatDuration, formatMoney, formatTime } from "@/lib/time";
+import { formatDateShort, formatDuration, formatMoney, formatTime, todayStr } from "@/lib/time";
+import { addIncome, deleteIncome } from "../../actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/submit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -158,8 +164,12 @@ export default async function AnalyticsPage({ searchParams }) {
 
       {/* Indicadores principales */}
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0">
-        <Kpi icon={Wallet} label="Ingresos (citas realizadas)" value={compact(cur.revenue)}>
-          <Delta value={s.changes.revenue} />
+        <Kpi icon={Wallet} label="Ingresos totales" value={compact(cur.totalIncome)}>
+          <Delta value={s.changes.totalIncome} />
+          <span className="text-[11px] text-ink/55">
+            Citas {compact(cur.revenue)}
+            {s.otherIncome ? ` · otros ${compact(s.otherIncome)}` : ""}
+          </span>
         </Kpi>
         <Kpi icon={CalendarCheck} label="Citas realizadas" value={cur.done}>
           <Delta value={s.changes.done} />
@@ -304,8 +314,82 @@ export default async function AnalyticsPage({ searchParams }) {
         </Section>
       </div>
 
-      <p className="mt-6 text-center text-xs text-ink/40">
-        Los ingresos cuentan solo las citas marcadas como “Realizada”. Marca cada cita al terminarla para que los datos sean exactos.
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        {/* Abonos y descuentos */}
+        <Section title="Abonos y descuentos" subtitle="Abonos registrados en las citas del periodo">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-2xl bg-emerald-50 p-3">
+              <p className="whitespace-nowrap font-serif text-lg">{compact(s.deposits.received)}</p>
+              <p className="text-[11px] text-ink/60">{s.deposits.count} abono(s)</p>
+            </div>
+            <div className="rounded-2xl bg-red-50 p-3">
+              <p className="whitespace-nowrap font-serif text-lg">{compact(s.deposits.lost)}</p>
+              <p className="text-[11px] text-ink/60">por inasistencia</p>
+            </div>
+            <div className="rounded-2xl bg-gold/10 p-3">
+              <p className="whitespace-nowrap font-serif text-lg">{compact(s.discounts)}</p>
+              <p className="text-[11px] text-ink/60">en cupones</p>
+            </div>
+          </div>
+        </Section>
+
+        {/* Otros ingresos */}
+        <Section title="Otros ingresos" subtitle="Venta de productos, propinas y demás (se suman a los ingresos totales)">
+          <form action={addIncome} className="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+            <Input name="concept" placeholder="Concepto" required className="col-span-2" />
+            <Input name="amount" type="number" inputMode="numeric" min={0} step={1000} placeholder="Valor" required />
+            <Select name="kind" defaultValue="producto" aria-label="Tipo">
+              <option value="producto">Producto</option>
+              <option value="propina">Propina</option>
+              <option value="otro">Otro</option>
+            </Select>
+            <Input name="date" type="date" defaultValue={todayStr()} aria-label="Fecha" />
+            <SubmitButton size="sm" pendingText="…">Agregar</SubmitButton>
+          </form>
+          {s.incomes.length > 0 && (
+            <ul className="mt-4 divide-y divide-primary/10 text-sm">
+              {s.incomes.slice(0, 20).map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate">{i.concept}</span>
+                    <span className="text-xs text-ink/55">{formatDateShort(i.date)} · {i.kind}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="font-semibold">{formatMoney(i.amount)}</span>
+                    <form action={deleteIncome}>
+                      <input type="hidden" name="id" value={i.id} />
+                      <SubmitButton variant="ghost" size="icon" className="!h-8 !w-8" aria-label="Eliminar">
+                        <Trash2 />
+                      </SubmitButton>
+                    </form>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
+      {/* Exportar */}
+      <section className="card mt-4 !p-5">
+        <h2 className="font-semibold">Exportar a Excel</h2>
+        <p className="mt-0.5 text-xs text-ink/55">Archivo CSV del periodo elegido, para tu contabilidad o la DIAN.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <a href={`/api/admin/exportar?tipo=citas&desde=${s.range.from}&hasta=${s.range.to}`}>
+              <Download /> Citas
+            </a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={`/api/admin/exportar?tipo=ingresos&desde=${s.range.from}&hasta=${s.range.to}`}>
+              <Download /> Otros ingresos
+            </a>
+          </Button>
+        </div>
+      </section>
+
+      <p className="mt-6 text-center text-xs text-ink/55">
+        Los ingresos de citas cuentan solo las marcadas como “Realizada”. Marca cada cita al terminarla para que los datos sean exactos.
       </p>
     </main>
   );

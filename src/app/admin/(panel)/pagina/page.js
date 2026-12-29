@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/submit-button";
 import { ImageField } from "@/components/image-field";
-import { addGalleryImage, deleteGalleryImage, deleteTestimonial, saveTestimonial } from "../../actions";
+import { addGalleryImage, deleteFaq, deleteGalleryImage, deleteTestimonial, saveFaq, saveTestimonial, seedFaqs } from "../../actions";
 import LandingForm from "./LandingForm";
 
 export const dynamic = "force-dynamic";
@@ -76,12 +76,46 @@ function TestimonialForm({ t, salonName }) {
   );
 }
 
+function FaqForm({ f }) {
+  return (
+    <form action={saveFaq} className="card space-y-3">
+      {f && <input type="hidden" name="id" value={f.id} />}
+      <div>
+        <Label>Pregunta</Label>
+        <Input name="question" defaultValue={f?.question} required placeholder="¿Hacen retiro de uñas de otro salón?" />
+      </div>
+      <div>
+        <Label>Respuesta</Label>
+        <Textarea name="answer" defaultValue={f?.answer} required rows={3} />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <label className="flex items-center gap-3 text-sm">
+          <Switch name="active" defaultChecked={f ? f.active : true} /> Visible
+        </label>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-ink/60">Orden</span>
+          <Input name="sortOrder" type="number" defaultValue={f?.sortOrder ?? 0} className="!h-10 !w-16 !px-2 text-center" />
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <SubmitButton className="flex-1" size="sm" pendingText="Guardando…">{f ? "Guardar" : "Agregar pregunta"}</SubmitButton>
+        {f && (
+          <SubmitButton variant="danger" size="sm" formAction={deleteFaq} formNoValidate aria-label="Eliminar">
+            <Trash2 />
+          </SubmitButton>
+        )}
+      </div>
+    </form>
+  );
+}
+
 export default async function PagePage({ searchParams }) {
-  const tab = ["contenido", "galeria", "opiniones"].includes(searchParams?.tab) ? searchParams.tab : "contenido";
-  const [s, gallery, testimonials] = await Promise.all([
+  const tab = ["contenido", "galeria", "opiniones", "preguntas"].includes(searchParams?.tab) ? searchParams.tab : "contenido";
+  const [s, gallery, testimonials, faqs] = await Promise.all([
     getSettings(),
     prisma.galleryImage.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
     prisma.testimonial.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
+    prisma.faq.findMany({ orderBy: [{ sortOrder: "asc" }, { id: "asc" }] }),
   ]);
   // Nombre de la clienta de la cita, para que la administradora sepa de quién es cada reseña
   const apptIds = testimonials.map((t) => t.appointmentId).filter(Boolean);
@@ -97,6 +131,7 @@ export default async function PagePage({ searchParams }) {
     ["contenido", "Contenido", null],
     ["galeria", "Galería", gallery.length],
     ["opiniones", "Opiniones", testimonials.length, pendingReviews.length],
+    ["preguntas", "Preguntas", faqs.length],
   ];
 
   return (
@@ -109,14 +144,14 @@ export default async function PagePage({ searchParams }) {
       </div>
       <p className="mt-1 text-sm text-ink/60">Lo que ves aquí es lo que las clientas ven en la página principal. Los servicios y precios se editan en “Servicios”.</p>
 
-      <nav className="mt-4 grid grid-cols-3 rounded-2xl bg-primary/10 p-1 text-sm font-semibold">
+      <nav className="-mx-5 mt-4 flex gap-1 overflow-x-auto px-5 text-sm font-semibold sm:mx-0 sm:grid sm:grid-cols-4 sm:rounded-2xl sm:bg-primary/10 sm:p-1">
         {TABS.map(([key, label, count, alert]) => (
           <Link
             key={key}
             href={`/admin/pagina?tab=${key}`}
             scroll={false}
-            className={`flex h-10 items-center justify-center gap-1.5 rounded-xl transition ${
-              tab === key ? "bg-white text-primary shadow" : "text-ink/60 hover:text-ink"
+            className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 transition ${
+              tab === key ? "bg-white text-primary shadow ring-1 ring-primary/10 sm:ring-0" : "bg-primary/5 text-ink/60 hover:text-ink sm:bg-transparent"
             }`}
           >
             {label}
@@ -158,6 +193,28 @@ export default async function PagePage({ searchParams }) {
           </div>
           {gallery.length === 0 && <p className="text-center text-sm text-ink/60">Aún no hay fotos en la galería.</p>}
         </div>
+        )}
+
+        {tab === "preguntas" && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink/60">Aparecen en la página principal. Responder aquí lo que siempre te preguntan ahorra mensajes de WhatsApp.</p>
+            {faqs.length === 0 && (
+              <form action={seedFaqs}>
+                <SubmitButton variant="outline" className="w-full" pendingText="Agregando…">Agregar 6 preguntas sugeridas</SubmitButton>
+              </form>
+            )}
+            <details>
+              <summary className="flex h-12 cursor-pointer list-none items-center justify-center rounded-2xl border border-dashed border-primary/30 text-sm font-semibold text-primary">
+                + Nueva pregunta
+              </summary>
+              <div className="mt-3">
+                <FaqForm key={`new-${faqs.length}`} />
+              </div>
+            </details>
+            {faqs.map((f) => (
+              <FaqForm key={f.id} f={f} />
+            ))}
+          </div>
         )}
 
         {tab === "opiniones" && (

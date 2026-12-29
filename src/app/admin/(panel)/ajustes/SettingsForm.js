@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { SubmitButton } from "@/components/submit-button";
+import { ImageField } from "@/components/image-field";
 
 const Field = ({ label, children }) => (
   <div>
@@ -20,7 +21,7 @@ export default function SettingsForm({ s }) {
   const [state, action] = useFormState(saveSettings, null);
   return (
     <form action={action} className="mt-4 space-y-6">
-      <section className="card space-y-4">
+      <section id="salon" className="card scroll-mt-6 space-y-4">
         <h2 className="font-semibold">Mi salón</h2>
         <Field label="Nombre"><Input name="salonName" defaultValue={s.salonName} required /></Field>
         <Field label="Dirección"><Input name="address" defaultValue={s.address} /></Field>
@@ -29,7 +30,9 @@ export default function SettingsForm({ s }) {
         </Field>
         <Field label="Datos para el anticipo (cuenta, llave, etc.)">
           <Textarea name="payInfo" defaultValue={s.payInfo} rows={3} placeholder={"Bancolombia ahorros 000-000000-00\nLlave: 3001234567"} />
+          <p className="mt-1 text-xs text-ink/55">Una cuenta o llave por línea: la clienta podrá copiar cada una con un toque.</p>
         </Field>
+        <ImageField name="payQrImage" label="Código QR de pago (Nequi, Daviplata o Bre-B, opcional)" defaultValue={s.payQrImage} preview="contain" />
       </section>
 
       <section className="card space-y-4">
@@ -66,6 +69,10 @@ export default function SettingsForm({ s }) {
         <Field label="Cancelación permitida hasta (horas antes)">
           <Input type="number" min={0} name="cancelLimitHrs" defaultValue={s.cancelLimitHrs} />
         </Field>
+        <Field label="Minutos de limpieza entre citas">
+          <Input type="number" min={0} max={60} step={5} name="bufferMin" defaultValue={s.bufferMin} />
+          <p className="mt-1 text-xs text-ink/55">Se apartan solos después de cada cita. No se cobran ni la clienta los ve como parte del servicio. 0 = sin limpieza.</p>
+        </Field>
         <label className="flex items-center justify-between gap-3 text-sm">
           No atender en festivos de Colombia
           <Switch name="closeOnHolidays" defaultChecked={s.closeOnHolidays} />
@@ -73,6 +80,29 @@ export default function SettingsForm({ s }) {
       </section>
 
       <section className="card space-y-4">
+        <h2 className="font-semibold">Protección de la agenda</h2>
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+          <Field label="Citas sin confirmar por celular">
+            <Input type="number" min={0} max={10} name="maxPendingPerPhone" defaultValue={s.maxPendingPerPhone} />
+          </Field>
+          <Field label="Reprogramaciones desde el enlace">
+            <Input type="number" min={0} max={10} name="maxReschedules" defaultValue={s.maxReschedules} />
+          </Field>
+          <Field label="Inasistencias para pedir WhatsApp">
+            <Input type="number" min={0} max={10} name="noShowBlockCount" defaultValue={s.noShowBlockCount} />
+          </Field>
+        </div>
+        <label className="flex items-start justify-between gap-3 text-sm">
+          <span>
+            Liberar sola la cita si no llega el abono
+            <span className="block text-xs text-ink/55">Pasadas las “horas para enviar comprobante” (abajo), la cita pendiente se cancela y el horario vuelve a quedar libre.</span>
+          </span>
+          <Switch name="autoExpirePending" defaultChecked={s.autoExpirePending} />
+        </label>
+        <p className="text-xs text-ink/55">0 en cualquiera de los números = sin límite (o, en reprogramaciones, no se permite reprogramar desde el enlace).</p>
+      </section>
+
+      <section id="legales" className="card scroll-mt-6 space-y-4">
         <div>
           <h2 className="font-semibold">Datos legales y reglas de las citas</h2>
           <p className="mt-1 text-xs text-ink/50">
