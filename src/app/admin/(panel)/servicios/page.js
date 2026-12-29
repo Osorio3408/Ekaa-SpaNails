@@ -4,6 +4,7 @@ import { saveService, deleteService } from "../../actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/submit-button";
 import { ImageField } from "@/components/image-field";
 
@@ -22,15 +23,27 @@ function ServiceForm({ s }) {
         <Label>Descripción</Label>
         <Input name="description" defaultValue={s?.description} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <Label>Duración (min)</Label>
-          <Input name="durationMin" type="number" inputMode="numeric" min={5} step={5} defaultValue={s?.durationMin ?? 60} required />
+      <div>
+        <Label>¿Cuánto se demora?</Label>
+        <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+          <Select name="durH" defaultValue={Math.floor((s?.durationMin ?? 60) / 60)} aria-label="Horas">
+            {Array.from({ length: 9 }, (_, h) => (
+              <option key={h} value={h}>{h === 1 ? "1 hora" : `${h} horas`}</option>
+            ))}
+          </Select>
+          <Select name="durM" defaultValue={(s?.durationMin ?? 60) % 60} aria-label="Minutos">
+            {Array.from({ length: 12 }, (_, i) => i * 5).map((m) => (
+              <option key={m} value={m}>{m} min</option>
+            ))}
+          </Select>
         </div>
-        <div>
-          <Label>Precio (COP)</Label>
-          <Input name="price" type="number" inputMode="numeric" min={0} step={1000} defaultValue={s?.price ?? 0} required />
-        </div>
+        <p className="mt-1 text-xs text-ink/50">
+          Es el tiempo que se aparta en la agenda. Si la clienta elige varios servicios, se suman. Incluye el tiempo de limpieza si lo necesitas.
+        </p>
+      </div>
+      <div>
+        <Label>Precio (COP)</Label>
+        <Input name="price" type="number" inputMode="numeric" min={0} step={1000} defaultValue={s?.price ?? 0} required />
       </div>
       <div className="flex items-center justify-between gap-3">
         <label className="flex items-center gap-3 text-sm">

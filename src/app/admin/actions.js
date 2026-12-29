@@ -51,7 +51,7 @@ export async function createManualAppointment(_prev, fd) {
   const time = str(fd, "time");
   if (!isHhmm(time)) return { error: "Hora inválida" };
   const res = await createAppointment({
-    serviceId: int(fd, "serviceId"),
+    serviceIds: fd.getAll("serviceIds").map(String),
     date,
     min: hhmmToMin(time),
     name: str(fd, "name"),
@@ -70,7 +70,11 @@ export async function saveService(fd) {
   const data = {
     name: str(fd, "name").slice(0, 80),
     description: str(fd, "description").slice(0, 200),
-    durationMin: Math.max(5, int(fd, "durationMin", 60)),
+    // Duración en horas + minutos (o "durationMin" directo, por compatibilidad)
+    durationMin: Math.min(
+      12 * 60,
+      Math.max(5, fd.has("durH") ? int(fd, "durH", 1) * 60 + int(fd, "durM", 0) : int(fd, "durationMin", 60))
+    ),
     price: Math.max(0, int(fd, "price", 0)),
     image: /^(https?:\/\/|\/(?!\/))/i.test(str(fd, "image")) ? str(fd, "image").slice(0, 500) : "",
     active: fd.get("active") === "on",
