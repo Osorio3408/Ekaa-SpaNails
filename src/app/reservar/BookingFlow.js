@@ -51,6 +51,8 @@ export default function BookingFlow({
   const [photoConsent, setPhotoConsent] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Servicios elegidos (en el orden en que se marcaron) y totales
   const selected = useMemo(
@@ -73,19 +75,35 @@ export default function BookingFlow({
     });
   }
 
-  // Disponibilidad con la duración total de los servicios elegidos
+  // Disponibilidad con la duración total de los servicios elegidos.
+  // Un fallo de conexión o del servidor NO se muestra como "no hay espacio": se ofrece reintentar.
   useEffect(() => {
     if (step !== 2 || !idsKey) return;
+    let cancelled = false;
     setDays(null);
+    setLoadError("");
     setDate(null);
     setMin(null);
     const q = new URLSearchParams({ serviceIds: idsKey });
     if (reschedule?.token) q.set("reagendar", reschedule.token);
-    fetch(`/api/availability?${q}`)
-      .then((r) => r.json())
-      .then((d) => setDays(d.days || {}))
-      .catch(() => setDays({}));
-  }, [step, idsKey, reschedule?.token]);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    fetch(`/api/availability?${q}`, { cache: "no-store", signal: ctrl.signal })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.days) throw new Error(d.error || "No pudimos cargar los horarios.");
+        if (!cancelled) setDays(d.days);
+      })
+      .catch((e) => {
+        if (!cancelled) setLoadError(e.name === "AbortError" ? "La conexión está muy lenta." : e.message || "No pudimos cargar los horarios.");
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [step, idsKey, reschedule?.token, reloadKey]);
 
   // Al cambiar de paso, vuelve arriba (en celular el paso anterior queda abajo)
   useEffect(() => {
@@ -261,7 +279,17 @@ export default function BookingFlow({
             {!lockedServices && <span className="shrink-0 pt-0.5 text-xs font-semibold text-primary">Cambiar</span>}
           </button>
 
-          {days === null && (
+          {loadError && (
+            <div className="card mt-6 text-center" role="alert">
+              <CalendarCheck className="mx-auto h-8 w-8 text-primary/50" />
+              <p className="mt-2 font-semibold text-ink/80">No pudimos cargar los horarios</p>
+              <p className="mt-1 text-sm text-ink/60">{loadError} Revisa tu conexión e inténtalo de nuevo.</p>
+              <Button className="mt-4" onClick={() => setReloadKey((k) => k + 1)}>
+                Reintentar
+              </Button>
+            </div>
+          )}
+          {days === null && !loadError && (
             <div className="mt-5" aria-busy="true">
               <Skeleton className="mb-4 h-11 w-full" />
               <div className="flex gap-2 overflow-hidden">
