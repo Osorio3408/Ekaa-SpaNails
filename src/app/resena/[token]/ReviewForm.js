@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const LABELS = ["", "No me gustó", "Podría mejorar", "Bien", "¡Me encantó!", "¡Excelente, 10/10!"];
 
-export default function ReviewForm({ token, salonName }) {
+export default function ReviewForm({ token, salonName, googleReviewUrl = "" }) {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [text, setText] = useState("");
@@ -44,6 +44,22 @@ export default function ReviewForm({ token, salonName }) {
         </div>
         <h2 className="mt-4 font-serif text-3xl">¡Gracias por tu reseña!</h2>
         <p className="mt-2 text-sm text-ink/60">Nos alegra mucho que nos hayas elegido. Te esperamos pronto en {salonName}.</p>
+        {rating >= 5 && googleReviewUrl && (
+          <div className="mt-5 rounded-3xl bg-white p-4 text-sm ring-1 ring-primary/15">
+            <p className="font-semibold">¿Nos ayudas con un minuto más?</p>
+            <p className="mt-1 text-ink/60">Copia tu reseña y publícala en Google. Así más clientas nos encuentran.</p>
+            <Button asChild variant="outline" className="mt-3 w-full">
+              <a
+                href={googleReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => navigator.clipboard?.writeText(text).catch(() => {})}
+              >
+                <Star className="fill-gold text-gold" /> Publicar en Google
+              </a>
+            </Button>
+          </div>
+        )}
         <div className="mt-6 flex flex-col gap-3">
           <Button asChild size="lg">
             <Link href="/reservar">Reservar mi próxima cita</Link>
@@ -80,7 +96,7 @@ export default function ReviewForm({ token, salonName }) {
             </button>
           ))}
         </div>
-        <p className={`mt-1 h-5 text-center text-sm font-semibold ${shown ? "text-primary" : "text-ink/40"}`}>
+        <p className={`mt-1 h-5 text-center text-sm font-semibold ${shown ? "text-primary" : "text-ink/55"}`}>
           {shown ? LABELS[shown] : "Toca las estrellas"}
         </p>
       </fieldset>
@@ -96,13 +112,13 @@ export default function ReviewForm({ token, salonName }) {
           required
           placeholder="¿Qué te gustó? ¿Cómo te sentiste con el resultado?"
         />
-        <p className="mt-1 text-right text-xs text-ink/40">{text.length}/400</p>
+        <p className="mt-1 text-right text-xs text-ink/55">{text.length}/400</p>
       </div>
 
       <div>
         <Label htmlFor="name">Tu nombre (opcional)</Label>
         <Input id="name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Laura M." autoComplete="given-name" />
-        <p className="mt-1 text-xs text-ink/50">Si lo dejas vacío, aparecerá como “Clienta de {salonName}”.</p>
+        <p className="mt-1 text-xs text-ink/60">Si lo dejas vacío, aparecerá como “Clienta de {salonName}”.</p>
       </div>
 
       <input type="text" value={website} onChange={(e) => setWebsite(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" />
@@ -112,7 +128,7 @@ export default function ReviewForm({ token, salonName }) {
         {busy && <Loader2 className="animate-spin" />}
         {busy ? "Enviando…" : "Enviar reseña"}
       </Button>
-      <p className="text-center text-xs text-ink/50">
+      <p className="text-center text-xs text-ink/60">
         Tu reseña podrá publicarse en nuestra página. Ver la{" "}
         <a href="/privacidad" target="_blank" rel="noopener noreferrer" className="underline">
           Política de datos

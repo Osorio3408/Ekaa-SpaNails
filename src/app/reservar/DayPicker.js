@@ -132,7 +132,7 @@ function MonthCalendar({ dayKeys, available, date, onSelect }) {
           <p className="font-serif text-lg capitalize">
             {MONTHS[m - 1]} {y}
           </p>
-          <p className="text-[11px] text-ink/50">{countInMonth} día(s) con cupo</p>
+          <p className="text-[11px] text-ink/60">{countInMonth} día(s) con cupo</p>
         </div>
         <button
           type="button"
@@ -145,7 +145,7 @@ function MonthCalendar({ dayKeys, available, date, onSelect }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-7 text-center text-[11px] font-semibold uppercase text-ink/40">
+      <div className="grid grid-cols-7 text-center text-[11px] font-semibold uppercase text-ink/55">
         {["L", "M", "M", "J", "V", "S", "D"].map((d, i) => (
           <span key={i} className="py-1">{d}</span>
         ))}
@@ -177,7 +177,7 @@ function MonthCalendar({ dayKeys, available, date, onSelect }) {
           );
         })}
       </div>
-      <p className="mt-3 flex items-center justify-center gap-4 text-[11px] text-ink/50">
+      <p className="mt-3 flex items-center justify-center gap-4 text-[11px] text-ink/60">
         <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-primary/20" /> Con cupo</span>
         <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded bg-ink/10" /> Sin cupo</span>
       </p>

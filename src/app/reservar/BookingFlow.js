@@ -25,6 +25,53 @@ function Thumb({ image, size = "h-20 w-20" }) {
   );
 }
 
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const price = (s) => `${s.priceFrom ? "desde " : ""}${formatMoney(s.price)}`;
+
+// Lista de espera: para cuando no hay la hora que la clienta quiere
+function WaitlistForm({ serviceIds, date, onDone }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [preferredDate, setPreferredDate] = useState(date || "");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [ok, setOk] = useState(false);
+  async function send(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg("");
+    const res = await fetch("/api/espera", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, phone, preferredDate, notes, serviceIds }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setMsg(d.error || "No se pudo enviar.");
+    setOk(true);
+    onDone?.();
+  }
+  if (ok) return <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800">¡Listo! Te escribiremos por WhatsApp apenas se libere un espacio.</p>;
+  return (
+    <form onSubmit={send} className="card space-y-3 !p-4">
+      <p className="font-semibold">Lista de espera</p>
+      <p className="-mt-2 text-xs text-ink/60">Déjanos tus datos y te avisamos por WhatsApp si se libera un espacio.</p>
+      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" required autoComplete="name" />
+      <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Celular (WhatsApp)" type="tel" inputMode="tel" required autoComplete="tel" />
+      <div>
+        <Label>Día que prefieres (opcional)</Label>
+        <Input type="date" value={preferredDate} onChange={(e) => setPreferredDate(e.target.value)} />
+      </div>
+      <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej: en la tarde, después de las 4" />
+      {msg && <p className="text-sm text-red-600">{msg}</p>}
+      <Button className="w-full" disabled={busy}>
+        {busy && <Loader2 className="animate-spin" />} Avísame
+      </Button>
+    </form>
+  );
+}
+
 export default function BookingFlow({
   services,
   salonName,
@@ -35,6 +82,7 @@ export default function BookingFlow({
   maxServices = 5,
   cancelLimitHrs = 12,
   lateToleranceMin = 10,
+  refCode = "",
 }) {
   const router = useRouter();
   const lockedServices = !!reschedule?.serviceIds?.length; // al reprogramar se mantienen los mismos servicios
@@ -53,6 +101,13 @@ export default function BookingFlow({
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [showWaitlist, setShowWaitlist] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState(null); // { code, discount, total }
+  const [couponMsg, setCouponMsg] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [bDay, setBDay] = useState("");
+  const [bMonth, setBMonth] = useState("");
 
   // Servicios elegidos (en el orden en que se marcaron) y totales
   const selected = useMemo(
@@ -61,7 +116,36 @@ export default function BookingFlow({
   );
   const totalMin = selected.reduce((t, s) => t + s.durationMin, 0);
   const totalPrice = selected.reduce((t, s) => t + s.price, 0);
+  const anyFrom = selected.some((s) => s.priceFrom);
   const idsKey = selected.map((s) => s.id).join(",");
+  const hasMain = selected.some((s) => !s.isExtra);
+  const mainServices = services.filter((s) => !s.isExtra);
+  const extras = services.filter((s) => s.isExtra);
+
+  // Si cambian los servicios, el cupón se vuelve a revisar
+  useEffect(() => {
+    setCoupon(null);
+    setCouponMsg("");
+  }, [idsKey]);
+
+  async function applyCoupon() {
+    if (!couponInput.trim()) return;
+    setCouponBusy(true);
+    setCouponMsg("");
+    const res = await fetch("/api/cupon", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: couponInput, serviceIds: selected.map((s) => s.id), phone }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setCouponBusy(false);
+    if (!res.ok) {
+      setCoupon(null);
+      return setCouponMsg(d.error || "Código no válido.");
+    }
+    setCoupon(d);
+    setCouponMsg(`Código ${d.code} aplicado: −${formatMoney(d.discount)}`);
+  }
 
   function toggle(id) {
     setError("");
@@ -130,6 +214,9 @@ export default function BookingFlow({
         acceptTerms,
         photoConsent,
         rescheduleToken: reschedule?.token,
+        couponCode: coupon?.code || "",
+        ref: refCode,
+        birthday: bDay && bMonth ? `${bMonth}-${bDay}` : "",
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -143,7 +230,8 @@ export default function BookingFlow({
   }
 
   const canGoBack = step > 1 && !(lockedServices && step === 2);
-  const summary = `${plural(selected.length, "servicio", "servicios")} · ${formatDuration(totalMin)} · ${formatMoney(totalPrice)}`;
+  const summary = `${plural(selected.length, "servicio", "servicios")} · ${formatDuration(totalMin)} · ${anyFrom ? "desde " : ""}${formatMoney(totalPrice)}`;
+  const finalPrice = coupon ? coupon.total : totalPrice;
 
   return (
     <main className="mx-auto max-w-md px-5 pb-36 pt-5 md:max-w-xl md:pb-16 md:pt-10">
@@ -208,7 +296,7 @@ export default function BookingFlow({
           <p className="mt-1 text-sm text-ink/60">Elige uno o varios servicios. Los hacemos uno tras otro en la misma cita.</p>
           {services.length === 0 && <p className="card mt-5 text-center text-ink/60">Pronto publicaremos nuestros servicios.</p>}
           <div className="mt-5 space-y-3" role="group" aria-label="Servicios">
-            {services.map((s) => {
+            {mainServices.map((s) => {
               const on = selectedIds.includes(s.id);
               const order = selectedIds.indexOf(s.id) + 1;
               return (
@@ -227,10 +315,10 @@ export default function BookingFlow({
                     <span className="block font-semibold leading-snug">{s.name}</span>
                     {s.description && <span className="mt-0.5 line-clamp-2 block text-sm text-ink/60">{s.description}</span>}
                     <span className="mt-1.5 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1 text-xs text-ink/50">
+                      <span className="flex items-center gap-1 text-xs text-ink/60">
                         <Clock className="h-3.5 w-3.5" /> {formatDuration(s.durationMin)}
                       </span>
-                      <span className="font-semibold text-primary">{formatMoney(s.price)}</span>
+                      <span className="font-semibold text-primary">{price(s)}</span>
                     </span>
                   </span>
                   <span
@@ -245,15 +333,49 @@ export default function BookingFlow({
               );
             })}
           </div>
+
+          {/* Extras: se suman a un servicio principal */}
+          {extras.length > 0 && (
+            <div className="mt-6">
+              <h2 className="text-sm font-semibold text-ink/80">Agrega a tu cita (opcional)</h2>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2" role="group" aria-label="Extras">
+                {extras.map((s) => {
+                  const on = selectedIds.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={on}
+                      onClick={() => toggle(s.id)}
+                      className={`flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left text-sm ring-1 transition active:scale-[0.99] ${
+                        on ? "ring-2 ring-primary" : "ring-primary/15"
+                      }`}
+                    >
+                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${on ? "bg-primary text-white" : "ring-2 ring-primary/25"}`}>
+                        {on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{s.name}</span>
+                        <span className="text-xs text-ink/55">
+                          {s.durationMin ? `+${formatDuration(s.durationMin)} · ` : ""}+{price(s)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
           {/* Resumen y Continuar: fijo abajo en celular */}
           <div className="fixed inset-x-0 bottom-0 z-30 border-t border-primary/10 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.15)] backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
             <div className="mx-auto max-w-md md:max-w-none">
               <p className="mb-2 text-center text-xs font-medium text-ink/60" aria-live="polite">
-                {selected.length ? summary : "Elige al menos un servicio"}
+                {!selected.length ? "Elige al menos un servicio" : !hasMain ? "Los extras se suman a un servicio: elige también uno principal" : summary}
               </p>
-              <Button size="lg" className="w-full" disabled={!selected.length} onClick={() => setStep(2)}>
+              <Button size="lg" className="w-full" disabled={!hasMain} onClick={() => setStep(2)}>
                 Continuar
               </Button>
             </div>
@@ -310,7 +432,7 @@ export default function BookingFlow({
               <p className="mt-2 text-ink/70">
                 No encontramos un espacio de {formatDuration(totalMin)} seguidos en los próximos días.
               </p>
-              <p className="mt-1 text-sm text-ink/50">
+              <p className="mt-1 text-sm text-ink/60">
                 {selected.length > 1
                   ? "Prueba con menos servicios o resérvalos en citas separadas. También puedes escribirnos por WhatsApp."
                   : "Escríbenos por WhatsApp y te ayudamos a encontrar un espacio."}
@@ -320,6 +442,11 @@ export default function BookingFlow({
                   Cambiar servicios
                 </Button>
               )}
+            </div>
+          )}
+          {days && dayKeys.length === 0 && (
+            <div className="mt-4">
+              <WaitlistForm serviceIds={selected.map((s) => s.id)} />
             </div>
           )}
 
@@ -361,9 +488,20 @@ export default function BookingFlow({
                   )}
                 </div>
               ) : (
-                <p className="mt-5 text-center text-sm text-ink/50">Elige un día para ver las horas disponibles.</p>
+                <p className="mt-5 text-center text-sm text-ink/60">Elige un día para ver las horas disponibles.</p>
               )}
               {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+
+              {/* ¿Ninguna hora sirve? Lista de espera */}
+              <div className="mt-6">
+                {showWaitlist ? (
+                  <WaitlistForm serviceIds={selected.map((s) => s.id)} date={date} />
+                ) : (
+                  <button type="button" onClick={() => setShowWaitlist(true)} className="w-full text-center text-sm font-semibold text-primary underline-offset-2 hover:underline">
+                    ¿No te sirve ninguna hora? Únete a la lista de espera
+                  </button>
+                )}
+              </div>
 
               {/* Continuar: fijo abajo en celular, normal en computador */}
               <div className="fixed inset-x-0 bottom-0 z-30 border-t border-primary/10 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.15)] backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
@@ -400,17 +538,47 @@ export default function BookingFlow({
                   <Thumb image={s.image} size="h-11 w-11" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{s.name}</span>
-                    <span className="text-xs text-ink/50">{formatDuration(s.durationMin)}</span>
+                    <span className="text-xs text-ink/60">{formatDuration(s.durationMin)}</span>
                   </span>
-                  <span className="shrink-0 text-ink/70">{formatMoney(s.price)}</span>
+                  <span className="shrink-0 text-ink/70">{price(s)}</span>
                 </li>
               ))}
             </ul>
+            {coupon && (
+              <div className="mt-3 flex items-center justify-between border-t border-primary/10 pt-3 text-sm text-emerald-700">
+                <span>Descuento ({coupon.code})</span>
+                <span>−{formatMoney(coupon.discount)}</span>
+              </div>
+            )}
             <div className="mt-3 flex items-center justify-between border-t border-primary/10 pt-3 text-sm">
               <span className="text-ink/60">Total · {formatDuration(totalMin)}</span>
-              <span className="text-base font-semibold text-primary">{formatMoney(totalPrice)}</span>
+              <span className="text-base font-semibold text-primary">
+                {anyFrom ? "desde " : ""}
+                {formatMoney(finalPrice)}
+              </span>
             </div>
           </div>
+
+          {/* Código de descuento */}
+          {!reschedule && (
+            <div>
+              <Label htmlFor="coupon">Código de descuento (opcional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="coupon"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  placeholder="Ej: PRIMERAVEZ"
+                  autoCapitalize="characters"
+                  className="uppercase"
+                />
+                <Button type="button" variant="outline" onClick={applyCoupon} disabled={couponBusy || !couponInput.trim()}>
+                  {couponBusy ? <Loader2 className="animate-spin" /> : "Aplicar"}
+                </Button>
+              </div>
+              {couponMsg && <p className={`mt-1 text-xs ${coupon ? "text-emerald-700" : "text-red-600"}`}>{couponMsg}</p>}
+            </div>
+          )}
 
           <div className="space-y-4">
             <div>
@@ -420,12 +588,42 @@ export default function BookingFlow({
             <div>
               <Label htmlFor="phone">Celular (WhatsApp)</Label>
               <Input id="phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" placeholder="300 123 4567" />
-              <p className="mt-1 text-xs text-ink/50">Te enviaremos la confirmación y el recordatorio por WhatsApp.</p>
+              <p className="mt-1 text-xs text-ink/60">Te enviaremos la confirmación y el recordatorio por WhatsApp.</p>
             </div>
             <div>
               <Label htmlFor="notes">Notas (opcional)</Label>
               <Textarea id="notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Diseño, color, retiro de uñas previo…" />
             </div>
+            {!reschedule && (
+              <div>
+                <Label htmlFor="bday">Tu cumpleaños (opcional)</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    id="bday"
+                    value={bDay}
+                    onChange={(e) => setBDay(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="">Día</option>
+                    {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => (
+                      <option key={d} value={d}>{Number(d)}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Mes de cumpleaños"
+                    value={bMonth}
+                    onChange={(e) => setBMonth(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="">Mes</option>
+                    {MONTHS.map((m, i) => (
+                      <option key={m} value={String(i + 1).padStart(2, "0")}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <p className="mt-1 text-xs text-ink/55">Solo día y mes, para enviarte un detalle en tu cumpleaños.</p>
+              </div>
+            )}
           </div>
           <input type="text" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" />
 
@@ -475,7 +673,7 @@ export default function BookingFlow({
             {busy && <Loader2 className="animate-spin" />}
             {busy ? "Agendando…" : "Confirmar cita"}
           </Button>
-          {!acceptTerms && <p className="-mt-2 text-center text-xs text-ink/50">Marca la casilla de términos para confirmar.</p>}
+          {!acceptTerms && <p className="-mt-2 text-center text-xs text-ink/60">Marca la casilla de términos para confirmar.</p>}
         </form>
       )}
     </main>

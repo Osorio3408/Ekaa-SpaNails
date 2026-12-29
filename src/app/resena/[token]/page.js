@@ -43,7 +43,7 @@ export default async function ReviewPage({ params }) {
               ayuda a mejorar y a que otras clientas nos conozcan.
             </p>
           </div>
-          <ReviewForm token={a.reviewToken} salonName={s.salonName} />
+          <ReviewForm token={a.reviewToken} salonName={s.salonName} googleReviewUrl={s.googleReviewUrl || ""} />
         </>
       )}
     </main>
