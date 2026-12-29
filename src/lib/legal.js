@@ -5,8 +5,8 @@
 // IMPORTANTE: si cambias el contenido de fondo de estos documentos, sube TERMS_VERSION
 // y LEGAL_UPDATED. Cada cita guarda la versión que la clienta aceptó.
 
-export const TERMS_VERSION = "1.0";
-export const LEGAL_UPDATED = "28 de diciembre de 2026";
+export const TERMS_VERSION = "1.1";
+export const LEGAL_UPDATED = "29 de diciembre de 2026";
 
 const cop = (n) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n || 0);
@@ -29,7 +29,20 @@ function who(s) {
 // ---------------------------------------------------------------------------
 // TÉRMINOS Y CONDICIONES
 // ---------------------------------------------------------------------------
+// Quita líneas vacías (condiciones apagadas en Ajustes) y numera las secciones en orden.
+function tidy(sections) {
+  const clean = (x) => (Array.isArray(x) ? x.filter(Boolean).map(clean) : x);
+  return sections.map((sec, i) => ({
+    title: sec.title.replace(/^\d+[A-Z]?\.\s*/, `${i + 1}. `),
+    body: clean(sec.body).filter((x) => !(Array.isArray(x) && x.length === 0)),
+  }));
+}
+
 export function termsSections(s) {
+  return tidy(rawTerms(s));
+}
+
+function rawTerms(s) {
   const w = who(s);
   const cancel = s.cancelLimitHrs ?? 12;
   const tol = s.lateToleranceMin ?? 10;
@@ -37,6 +50,10 @@ export function termsSections(s) {
   const warranty = s.warrantyDays ?? 5;
   const proof = s.proofHours ?? 6;
   const deposit = s.depositAmount > 0 ? `de ${cop(s.depositAmount)}` : "informado al momento de reservar";
+  const maxPending = s.maxPendingPerPhone ?? 2;
+  const maxResched = s.maxReschedules ?? 1;
+  const noShowBlock = s.noShowBlockCount ?? 2;
+  const times = (n) => (n === 1 ? "una (1) vez" : `${n} veces`);
 
   return [
     {
@@ -83,7 +100,12 @@ export function termsSections(s) {
         [
           "Cada reserva corresponde a una sola persona y a los servicios elegidos. Si quieres agregar servicios o personas, avísanos antes para verificar el tiempo disponible.",
           "Debes registrar datos verdaderos, en especial tu nombre y un celular con WhatsApp, porque por ese medio te enviaremos la confirmación y los recordatorios.",
-          "Recibirás un enlace personal para consultar, reprogramar o cancelar tu cita. No lo compartas: quien tenga el enlace puede modificar la reserva.",
+          "Recibirás un enlace personal para consultar, reprogramar o cancelar tu cita, guardarla en tu calendario y enviarnos el comprobante del abono o una foto de referencia del diseño. No lo compartas: quien tenga el enlace puede modificar la reserva.",
+          maxPending > 0
+            ? `Cada número de celular puede tener hasta ${maxPending} ${maxPending === 1 ? "cita pendiente" : "citas pendientes"} de confirmar a la vez. Para reservar más, escríbenos por WhatsApp.`
+            : null,
+          "Entre una cita y otra el estudio puede reservar unos minutos para limpieza y desinfección. Por eso algunos horarios pueden no aparecer disponibles aunque parezcan libres.",
+          "Si no encuentras el horario que quieres, puedes anotarte en la lista de espera. Anotarte no garantiza un cupo: si se libera un espacio, te escribiremos por WhatsApp.",
           "El estudio podrá cancelar reservas con datos falsos, duplicadas, hechas para bloquear horarios o que no cumplan estos Términos, avisando a la clienta cuando sea posible.",
         ],
       ],
@@ -92,7 +114,9 @@ export function termsSections(s) {
       title: "6. Abono o anticipo",
       body: [
         `Para confirmar la cita, el estudio puede solicitar un abono ${deposit}, que se paga por transferencia a las cuentas o llaves informadas en este sitio y en el enlace de tu cita. El estudio nunca te pedirá claves, códigos de verificación ni datos de tus tarjetas.`,
-        `Debes enviar el comprobante por WhatsApp dentro de las ${hrs(proof)} siguientes a la reserva. Si no se recibe en ese plazo, el estudio podrá liberar el horario para otra clienta, avisándote previamente.`,
+        s.autoExpirePending === false
+          ? `Debes enviar el comprobante, desde el enlace de tu cita o por WhatsApp, dentro de las ${hrs(proof)} siguientes a la reserva. Si no se recibe en ese plazo, el estudio podrá liberar el horario para otra clienta, avisándote previamente.`
+          : `Debes enviar el comprobante, desde el enlace de tu cita o por WhatsApp, dentro de las ${hrs(proof)} siguientes a la reserva. Si en ese plazo la cita no ha sido confirmada, el sistema la cancela automáticamente y libera el horario para otra clienta. Si ya pagaste y la cita se canceló por este motivo, escríbenos y lo solucionamos.`,
         "El abono se descuenta del valor total del servicio el día de la cita. No genera intereses.",
         "El abono es una garantía de que asistirás a la cita reservada para ti. Tiene la naturaleza de arras de retractación según el artículo 866 del Código de Comercio: si no asistes o cancelas fuera del plazo previsto en el numeral 7, lo pierdes en los casos y condiciones previstos en estos Términos. Esto compensa el horario que se bloqueó para ti y que no pudo ofrecerse a otra clienta.",
       ],
@@ -104,7 +128,7 @@ export function termsSections(s) {
         `Con al menos ${hrs(cancel)} de anticipación:`,
         [
           "Puedes reprogramar sin costo, sujeto a disponibilidad. El abono se traslada completo a la nueva cita.",
-          "El traslado del abono aplica una sola vez por cita y para una nueva fecha dentro de los 30 días calendario siguientes. Si reprogramas de nuevo, la reprogramación se tratará como una cancelación tardía, salvo que el estudio acepte un nuevo traslado.",
+          `${maxResched > 0 ? `Desde el enlace de tu cita puedes reprogramar ${times(maxResched)}.` : "Las reprogramaciones se solicitan por WhatsApp."} El traslado del abono aplica para una nueva fecha dentro de los 30 días calendario siguientes. Si necesitas otro cambio, escríbenos por WhatsApp: se tratará como una cancelación tardía, salvo que el estudio acepte un nuevo traslado.`,
           "Si prefieres no reprogramar, puedes pedir la devolución del abono, que se hará en un plazo máximo de 15 días hábiles a la cuenta que nos indiques.",
         ],
         `Con menos de ${hrs(cancel)} de anticipación:`,
@@ -122,7 +146,9 @@ export function termsSections(s) {
         [
           "Se pierde el abono pagado. No se devuelve ni sirve para otra cita.",
           "Si no pagaste abono, el estudio podrá exigirlo en tus próximas reservas.",
-          "Con dos (2) o más inasistencias, el estudio podrá exigir el pago anticipado del valor total del servicio para futuras citas o no aceptar nuevas reservas en línea a tu nombre.",
+          noShowBlock > 0
+            ? `Con ${noShowBlock} o más inasistencias, el sistema no aceptará nuevas reservas en línea a tu nombre y deberás agendar por WhatsApp. El estudio podrá exigir el pago anticipado del valor total del servicio para futuras citas.`
+            : "Con varias inasistencias, el estudio podrá exigir el pago anticipado del valor total del servicio para futuras citas o no aceptar nuevas reservas en línea a tu nombre.",
         ],
       ],
     },
@@ -200,6 +226,17 @@ export function termsSections(s) {
           "Por espacio y seguridad, los acompañantes, niños y mascotas deben consultarse antes. Un acompañante no puede interferir en el servicio.",
           "El estudio puede negarse a prestar o continuar el servicio ante conductas agresivas, irrespetuosas, acoso o personas bajo los efectos del alcohol u otras sustancias. En esos casos aplica lo previsto para la cancelación tardía.",
           "En ningún caso negamos el servicio por motivos de raza, origen, sexo, orientación sexual, identidad de género, religión, opinión, discapacidad o cualquier otra forma de discriminación prohibida por la ley.",
+        ],
+      ],
+    },
+    {
+      title: "15. Códigos de descuento, referidos y fidelidad",
+      body: [
+        [
+          "Los códigos de descuento tienen las condiciones que se informen con cada uno (valor, vigencia, servicios y número de usos). Se aplican al reservar, no son acumulables entre sí salvo que se indique y no se cambian por dinero.",
+          "El descuento se calcula sobre el valor de los servicios reservados. Si el servicio cambia el día de la cita, el descuento se ajusta al servicio realmente prestado.",
+          "Los beneficios por referir a otra clienta o por número de visitas se entregan cuando la cita correspondiente se realiza, no al reservarla. Las citas canceladas o con inasistencia no cuentan.",
+          "El estudio puede terminar o cambiar estas promociones en cualquier momento, respetando los beneficios ya ganados y los códigos usados en reservas existentes.",
         ],
       ],
     },
@@ -303,8 +340,12 @@ export function privacySections(s) {
           "Imágenes de tus manos o uñas, solo si lo autorizas de forma expresa y separada.",
           "Reseñas que decidas dejarnos (calificación, comentario y, si quieres, tu nombre).",
           "Registro de tu aceptación de los Términos: fecha, hora y versión.",
+          "Tu fecha de cumpleaños (solo día y mes), si decides darla, para enviarte un saludo o beneficio.",
+          "Comprobantes de pago y fotos de referencia del diseño que subas desde el enlace de tu cita.",
+          "Datos de la lista de espera (nombre, celular, servicio y fecha deseada), si te anotas.",
+          "Códigos de descuento o de referido usados en tu reserva.",
         ],
-        "No recolectamos datos de tarjetas ni claves bancarias. Los comprobantes de pago que nos envías por WhatsApp se usan solo para verificar el abono.",
+        "No recolectamos datos de tarjetas ni claves bancarias. Los comprobantes de pago, que nos envíes por WhatsApp o subas en el enlace de tu cita, se usan solo para verificar el abono. Los archivos que subes se guardan en un almacenamiento privado: solo la administradora puede verlos, mediante enlaces temporales.",
       ],
     },
     {
@@ -322,6 +363,9 @@ export function privacySections(s) {
           "Enviarte promociones y novedades, solo si lo autorizas. Puedes retirar esta autorización en cualquier momento.",
           "Publicar fotos de manos o uñas en redes sociales y en este sitio, solo con tu autorización expresa.",
           "Publicar en este sitio las reseñas que nos envíes, con el nombre que elijas o sin nombre. Puedes pedir que la retiremos en cualquier momento.",
+          "Avisarte si se libera un horario, cuando te anotas en la lista de espera.",
+          "Aplicar descuentos, beneficios por referidos y por número de visitas, y enviarte un saludo de cumpleaños si nos diste la fecha.",
+          "Medir de forma agregada y anónima cuántas personas visitan el sitio, para mejorarlo.",
         ],
       ],
     },
@@ -338,7 +382,8 @@ export function privacySections(s) {
         "Para operar el sitio usamos proveedores tecnológicos que actúan como encargados del tratamiento y almacenan la información con medidas de seguridad:",
         [
           "Supabase (base de datos y almacenamiento de imágenes), con servidores en Estados Unidos.",
-          "Vercel (alojamiento del sitio web), con servidores en Estados Unidos y otros países.",
+          "Vercel (alojamiento del sitio web y estadísticas anónimas de visitas, sin cookies), con servidores en Estados Unidos y otros países.",
+          "Resend (envío de correos de aviso a la administradora), cuando está activado, con servidores en Estados Unidos.",
           "WhatsApp (Meta Platforms), para la comunicación contigo.",
         ],
         "Al aceptar esta política, autorizas la transmisión de tus datos a estos proveedores, que pueden estar fuera de Colombia, únicamente para las finalidades descritas. No vendemos ni alquilamos tus datos personales.",
@@ -371,14 +416,16 @@ export function privacySections(s) {
     {
       title: "9. Conservación y seguridad",
       body: [
-        "Conservamos tus datos mientras tengas citas con nosotros y hasta dos (2) años después de tu última cita, salvo que una norma exija conservarlos por más tiempo, como los soportes contables y tributarios. Después se eliminan o anonimizan.",
-        "Aplicamos medidas de seguridad razonables: acceso al panel solo con clave, conexión cifrada (HTTPS) y enlaces de cita con códigos únicos difíciles de adivinar.",
+        "Conservamos tus datos mientras tengas citas con nosotros y hasta dos (2) años después de tu última cita. Pasado ese plazo, el sistema los anonimiza automáticamente: se borran tu nombre, celular, notas, cumpleaños y archivos, y solo se conservan los valores de las citas para la contabilidad que exige la ley.",
+        "Si pides la supresión antes, la hacemos de la misma forma dentro de los plazos del numeral 8.",
+        "Aplicamos medidas de seguridad razonables: acceso al panel solo con clave cifrada y bloqueo tras varios intentos fallidos, conexión cifrada (HTTPS), archivos privados con enlaces temporales y enlaces de cita con códigos únicos difíciles de adivinar.",
       ],
     },
     {
       title: "10. Cookies y almacenamiento en el navegador",
       body: [
         "Este sitio no usa cookies de publicidad ni de seguimiento. Solo usa una cookie técnica para mantener la sesión de la administradora y el almacenamiento local del navegador para recordar tus preferencias de visualización, como la vista de días o calendario.",
+        "Para contar visitas usamos Vercel Web Analytics, que no usa cookies ni guarda datos que te identifiquen: solo cifras agregadas como páginas vistas y país.",
       ],
     },
     {
