@@ -7,3 +7,6 @@ node_modules
 *.log
 # Archivos temporales de pruebas
 *.tmp.*
+# Manual en PDF y sus capturas: se generan en el computador y no se suben
+docs/manual/
+docs/*.pdf

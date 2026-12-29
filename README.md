@@ -4,9 +4,10 @@ Página de publicidad y sistema de reservas para el estudio de uñas EKAA Spa Na
 Las clientas reservan sin crear cuenta y la administradora maneja todo desde un panel. Pensada
 primero para celular, también se ve bien en computador.
 
-📖 **Manual de uso con capturas**: [PDF para imprimir o enviar](docs/Manual-EKAA-Spa-Nails.pdf) ·
-[versión web](docs/MANUAL.md). Explica cómo reserva la clienta, cómo se gestiona la agenda y cómo
-se piden y publican las reseñas.
+📖 **Manual de uso**: el texto está en [docs/MANUAL.md](docs/MANUAL.md). El PDF con capturas
+(`docs/Manual-EKAA-Spa-Nails.pdf`) y las capturas (`docs/manual/`) se generan en el computador y
+**no se suben a git** (ver "Herramientas"). Explica cómo reserva la clienta, cómo se gestiona la
+agenda y cómo se piden y publican las reseñas.
 
 **Tecnología:** Next.js 14 (JavaScript, App Router) · Prisma · PostgreSQL en Supabase · Supabase
 Storage para fotos · Tailwind CSS · componentes shadcn/ui · sharp (fotos a WebP). Se publica gratis
@@ -88,7 +89,7 @@ src/lib/            Lógica: disponibilidad, festivos, reservas, reseñas, texto
 prisma/             schema.prisma (tablas) y seed.js (datos iniciales)
 public/brand/       Logo EKAA en todas sus versiones, portadas y foto de la dueña
 public/gallery/     Fotos de uñas en WebP
-docs/               Manual de uso y sus capturas
+docs/               Texto del manual (MANUAL.md). El PDF y las capturas se generan y no se suben
 scripts/            Herramientas para logo, fotos y capturas del manual (no se usan en el build)
 ```
 
@@ -205,8 +206,10 @@ datos por un abogado (ver notas en `src/lib/legal.js`).
 | `node scripts/marca-ekaa.js <logo.jpg>` | Vectoriza el logo y regenera todas sus versiones en `public/brand/` |
 | `node scripts/mejorar-fotos.js <entrada> <salida>` | Mejora fotos de uñas (nitidez y color) y las guarda en WebP |
 | `node scripts/mejorar-retrato.js <foto> <salida.webp> [ancho]` | Amplía un retrato sin alterar rasgos |
-| `node scripts/capturas-manual.mjs` | Regenera las capturas de `docs/manual/` recorriendo la app (requiere `npm run dev` y Edge o Chrome). Crea datos de prueba y los borra al terminar. |
+| `node scripts/capturas-manual.mjs` | Genera las capturas de `docs/manual/` recorriendo la app (requiere `npm run dev` y Edge o Chrome). Crea datos de prueba y los borra al terminar. Conviene apagar los avisos push mientras corre (deja vacías `VAPID_PRIVATE_KEY` y `RESEND_API_KEY` al arrancar el servidor). |
 | `node scripts/manual-pdf.mjs` | Genera `docs/Manual-EKAA-Spa-Nails.pdf` a partir de `docs/MANUAL.md` y sus capturas (requiere Edge o Chrome). |
+
+Para tener el manual completo: primero las capturas, luego el PDF. Ninguno de los dos se sube a git.
 
 ## Notas
 - Zona horaria fija de Colombia (UTC-5). Los festivos de Colombia se calculan solos.

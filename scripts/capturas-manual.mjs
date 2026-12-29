@@ -39,12 +39,13 @@ const today = local(new Date());
 const yesterday = local(new Date(Date.now() - 86400000));
 
 async function cleanup() {
-  const demo = await prisma.appointment.findMany({ where: { clientName: DEMO }, select: { id: true } });
+  const demo = await prisma.appointment.findMany({ where: { OR: [{ clientName: DEMO }, { phone: DEMO_PHONE }] }, select: { id: true } });
   const ids = demo.map((a) => a.id);
   if (ids.length) {
     await prisma.testimonial.deleteMany({ where: { appointmentId: { in: ids } } });
     await prisma.appointment.deleteMany({ where: { id: { in: ids } } });
   }
+  await prisma.clientProfile.deleteMany({ where: { phone: DEMO_PHONE } }).catch(() => {});
   return ids.length;
 }
 
@@ -175,7 +176,12 @@ async function domClick(page, selector) {
         phone: DEMO_PHONE,
         status: "DONE",
         termsAcceptedAt: new Date(),
-        termsVersion: "1.0",
+        termsVersion: "1.1",
+        // Cobro adicional de ejemplo (se suma al valor de la cita)
+        charges: [{ id: "demo1", label: "Pegar 2 uñas", amount: 10000 }],
+        price: svc.price + 10000,
+        depositReceived: true,
+        depositAmount: 20000,
       },
     });
 
@@ -183,7 +189,8 @@ async function domClick(page, selector) {
     await go(page, "/admin/login");
     await shot(page, "10-admin-ingreso");
 
-    const token = await new SignJWT({ role: "admin" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(env.SESSION_SECRET));
+    const { sessionVersion: v } = await prisma.setting.findUnique({ where: { id: 1 }, select: { sessionVersion: true } });
+    const token = await new SignJWT({ role: "admin", v }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("1h").sign(new TextEncoder().encode(env.SESSION_SECRET));
     await page.setCookie({ name: "admin_session", value: token, url: BASE });
 
     await go(page, `/admin?vista=lista&fecha=${today}`);
@@ -192,12 +199,39 @@ async function domClick(page, selector) {
     await go(page, `/admin?vista=mes&fecha=${today}`);
     await shot(page, "12-admin-calendario");
 
+    await go(page, `/admin?vista=horas&fecha=${today}`);
+    await shot(page, "23-admin-vista-horas");
+
     await go(page, `/admin?vista=lista&fecha=${yesterday}`);
-    await page.evaluate((id) => document.getElementById(`cita-${id}`)?.scrollIntoView({ block: "center" }), past.id);
+    await page.evaluate((id) => document.getElementById(`cita-${id}`)?.scrollIntoView({ block: "end" }), past.id);
     await shot(page, "13-admin-pedir-resena");
+
+    // Cobro adicional: total desglosado y formulario abierto
+    await page.evaluate((id) => {
+      const card = document.getElementById(`cita-${id}`);
+      const btn = [...card.querySelectorAll("button")].find((b) => b.textContent.includes("Agregar cobro adicional"));
+      btn?.click();
+    }, past.id);
+    await sleep(400);
+    await page.evaluate((id) => {
+      const card = document.getElementById(`cita-${id}`);
+      [...card.querySelectorAll("button")].find((b) => b.textContent.trim() === "Decoración extra")?.click();
+      card.querySelector('input[name="label"]')?.closest("div.rounded-2xl")?.scrollIntoView({ block: "center" });
+    }, past.id);
+    await sleep(300);
+    await shot(page, "24-admin-cobro-adicional");
+
+    await go(page, `/admin/clientas/${DEMO_PHONE}`);
+    await shot(page, "25-admin-clienta");
 
     await go(page, "/admin/recordatorios");
     await shot(page, "14-admin-recordatorios");
+
+    await go(page, "/admin/mas");
+    await shot(page, "26-admin-mas");
+
+    await go(page, "/admin/promociones");
+    await shot(page, "27-admin-promociones");
 
     await go(page, "/admin/analisis?periodo=90d");
     await shot(page, "22-admin-analisis", { full: true });
@@ -228,6 +262,7 @@ async function domClick(page, selector) {
     await shot(page, "20-admin-pagina");
 
     await go(page, "/admin/ajustes");
+    await shot(page, "28-admin-ajustes");
     await page.evaluate(() => {
       const h = [...document.querySelectorAll("h2")].find((x) => x.textContent.includes("Datos legales"));
       h?.scrollIntoView({ block: "start" });

@@ -119,6 +119,8 @@ Desde el ícono de usuario de la página principal, o en `/admin`. Se entra con 
 
 En el celular, la barra de abajo tiene **Agenda, Recordar, Clientas, Análisis y Más**. En **Más** están Servicios, Promociones, Página, Horario y Ajustes.
 
+<img src="manual/26-admin-mas.webp" width="300" alt="Menú Más">
+
 <img src="manual/10-admin-ingreso.webp" width="300" alt="Ingreso al panel">
 
 ### 9. Agenda del día y citas pendientes
@@ -150,6 +152,11 @@ En cada cita, además de los botones de la tabla, puedes:
 **+ Nueva cita** sirve para agendar a una clienta que pide la cita por WhatsApp o en persona. Puedes marcar uno o varios servicios y la app suma la duración total.
 
 <img src="manual/11-admin-agenda-pendientes.webp" width="300" alt="Agenda y pendientes">
+
+| Vista Horas | Cobro adicional en la cita |
+|---|---|
+| El día en una cuadrícula. Toca un espacio libre para crear una cita a esa hora. | La tarjeta muestra los servicios, cada cobro y el total. Debajo se agrega un cobro nuevo. |
+| <img src="manual/23-admin-vista-horas.webp" width="260" alt="Vista por horas"> | <img src="manual/24-admin-cobro-adicional.webp" width="260" alt="Cobro adicional"> |
 
 ### 10. Vista de calendario
 
@@ -194,6 +201,8 @@ En **Análisis** ves cómo va el estudio. Arriba eliges el periodo: este mes, me
 En **Clientas** buscas por nombre o celular. Cada ficha muestra el historial de citas, visitas, inasistencias y lo gastado. Puedes guardar **notas** (alergias, preferencias), el **cumpleaños**, y ver su **enlace de referido** para que invite amigas.
 
 Si una clienta pide borrar sus datos, entra a su ficha y usa **Eliminar datos** (escribe ELIMINAR para confirmar). Se borran su nombre, celular, notas y archivos; solo quedan los valores de las citas para la contabilidad.
+
+<img src="manual/25-admin-clienta.webp" width="300" alt="Ficha de clienta">
 
 ### 13. Pedir la reseña
 
@@ -249,6 +258,8 @@ Otras opciones de cada servicio:
 - **Cumpleaños**: el mensaje que se envía desde Recordar.
 - **Reseñas de Google**: el enlace para pedir reseñas en tu perfil de Google.
 
+<img src="manual/27-admin-promociones.webp" width="300" alt="Promociones">
+
 <img src="manual/18-admin-servicios.webp" width="300" alt="Servicios">
 
 ### 17. Horario
@@ -276,6 +287,8 @@ En **Ajustes** están:
 - **Copia de seguridad**: descarga todos los datos. La app guarda una copia sola cada semana.
 - **Errores recientes**: si algo falla, aparece aquí para que el desarrollador lo revise.
 - El nombre, la dirección, el WhatsApp, los datos del abono y su **código QR**, los colores, las reglas de reserva, el **tiempo de limpieza entre citas** y la **protección de la agenda**: cuántas citas pendientes puede tener un mismo celular, si las pendientes sin abono vencen solas, cuántas veces se puede reprogramar y cuántas inasistencias bloquean la reserva en línea.
+
+<img src="manual/28-admin-ajustes.webp" width="300" alt="Ajustes">
 
 La sección **Datos legales y reglas de las citas** alimenta los Términos y la Política de datos. Es obligatorio llenar el **titular, el documento (C.C. o NIT) y el correo** antes de publicar. Aquí también se ajustan el valor del abono, las horas para enviar el comprobante, la tolerancia por llegada tarde, los minutos que cuentan como inasistencia y los días de garantía.
 
