@@ -34,7 +34,7 @@ en Vercel.
 - **Su cita (`/cita/<código>`):** datos de la cita, guardar en Google Calendar o en cualquier
   calendario (archivo `.ics` con 2 alarmas), datos del abono con botón de copiar por línea y QR,
   **subir el comprobante** y una **foto de referencia** del diseño (almacenamiento privado),
-  progreso del plan de fidelidad, reprogramar (hasta el límite configurado) o cancelar, y
+  progreso del plan de fidelidad, detalle de los cobros adicionales y el total, reprogramar (hasta el límite configurado) o cancelar, y
   "Reservar otra vez".
 - **Reseña (`/resena/<código>`):** estrellas, comentario y nombre opcional. Con 5 estrellas
   invita a publicarla también en Google.
@@ -54,10 +54,10 @@ computador, el menú lateral muestra todas las secciones.
 
 | Sección | Qué hace |
 |---|---|
-| **Agenda** | Vistas lista, horas (cuadrícula del día), semana y mes. Pendientes con botón "Confirmar" que abre WhatsApp. Registrar abono, ver comprobante y foto de referencia, enviar términos, editar o reenviar el enlace, bloqueo rápido de horas. Crear citas manuales (pueden saltarse horario, descansos y bloqueos, nunca otra cita). |
+| **Agenda** | Vistas lista, horas (cuadrícula del día), semana y mes. Pendientes con botón "Confirmar" que abre WhatsApp. Registrar abono, **cobros adicionales** dentro de la cita (pegar uñas, decoración extra… o rebajas con valor negativo) que se suman al total, ver comprobante y foto de referencia, enviar términos, editar o reenviar el enlace, bloqueo rápido de horas. Crear citas manuales (pueden saltarse horario, descansos y bloqueos, nunca otra cita). |
 | **Clientas** | Búsqueda, ficha con historial, notas, cumpleaños, código de referido y **borrado de datos** (anonimiza y conserva solo valores contables). |
 | **Recordar** | Recordatorios de hoy y los próximos días, "Invitar a volver" según las semanas de cada servicio, cumpleaños y lista de espera. |
-| **Análisis** | Ingresos (citas, abonos, otros ingresos, descuentos), citas, ticket promedio, ocupación, inasistencias, clientas nuevas, gráficas, servicios y clientas top, recomendaciones. Exporta a CSV (Excel). |
+| **Análisis** | Ingresos (citas con sus cobros adicionales, abonos, otros ingresos, descuentos), citas, ticket promedio, ocupación, inasistencias, clientas nuevas, gráficas, servicios y clientas top, recomendaciones. Exporta a CSV (Excel). |
 | **Servicios** | Nombre, foto, descripción, duración, precio ("desde"), adicional, semanas para volver y opciones avanzadas: hora mínima/máxima de inicio, máximo por día y si se reserva en línea. |
 | **Promociones** | Códigos de descuento (valor o %, vigencia, usos), plan de fidelidad, premio por referido, mensaje de cumpleaños y enlace de reseñas de Google. |
 | **Página** | Portada, "Sobre nosotras", redes, mapa, galería, opiniones y preguntas frecuentes. |
@@ -212,6 +212,8 @@ datos por un abogado (ver notas en `src/lib/legal.js`).
 - Zona horaria fija de Colombia (UTC-5). Los festivos de Colombia se calculan solos.
 - Las citas nuevas quedan "Pendientes" y bloquean el horario hasta que se confirmen, se cancelen o
   venzan (si se pide abono y no se confirma en las horas configuradas).
+- El valor de cada cita (`price`) es el total: servicios − descuento + cobros adicionales. Los cobros
+  se guardan en `Appointment.charges` y se conservan al editar los servicios.
 - Los comprobantes, fotos de referencia y copias de seguridad van al bucket privado `privado` de
   Supabase (se crea solo) y se ven con enlaces temporales. Las fotos públicas van en `media`.
 - Los recordatorios y los enlaces de reseña se envían con un toque desde el panel (la API

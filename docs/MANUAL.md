@@ -132,6 +132,7 @@ Debajo está la agenda del día, con flechas para pasar de día y **Ir a hoy**. 
 
 En cada cita, además de los botones de la tabla, puedes:
 
+- **Agregar cobro adicional**: si durante la cita hiciste algo extra (por ejemplo, pegar dos uñas que se cayeron), escribe qué fue y cuánto vale. Hay atajos como "Pegar uña" o "Decoración extra". El valor se suma al total de la cita, al saldo por cobrar, a Análisis y a la ficha de la clienta, y la clienta lo ve en el enlace de su cita. Un valor negativo sirve como rebaja. La **X** quita un cobro.
 - **Abono**: anota el valor recibido (y, si está pendiente, confírmala de una vez). Cuenta en Análisis.
 - Ver el **comprobante** y la **foto de referencia** que subió la clienta.
 - **Enviar términos** por WhatsApp (para citas creadas por ti).
