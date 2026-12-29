@@ -77,6 +77,62 @@ export function slotsForDate(ctx, dateStr, durationMin, { ignoreNotice = false }
   return out;
 }
 
+// ¿Cabe una cita de `durationMin` minutos que empieza en `startMin` ese día?
+// Revisa la cita completa (inicio a fin) contra el horario, los descansos, los bloqueos y las demás citas.
+// Devuelve null si cabe, o { kind, message } con el primer motivo por el que no cabe.
+// kind: "closed" | "hours" | "break" | "block" | "appointment"
+export function conflictAt(ctx, dateStr, startMin, durationMin) {
+  const endMin = startMin + durationMin;
+  const st = dayStatus(ctx, dateStr);
+  if (!st.open) return { kind: "closed", message: `Ese día no se atiende (${st.reason}).` };
+
+  const dayStart = hhmmToMin(st.day.start);
+  const dayEnd = hhmmToMin(st.day.end);
+  if (startMin < dayStart || endMin > dayEnd) {
+    return {
+      kind: "hours",
+      message: `Con ${durationLabel(durationMin)} de servicios, la cita iría de ${clock(startMin)} a ${clock(endMin)}, fuera del horario de atención (${clock(dayStart)} a ${clock(dayEnd)}).`,
+    };
+  }
+
+  // Orden de revisión: primero otras citas (lo más importante), luego bloqueos y por último descansos
+  const wd = weekdayOf(dateStr);
+  const overlaps = (s, e) => startMin < e && endMin > s;
+  const span = `La cita iría de ${clock(startMin)} a ${clock(endMin)}`;
+  const base = toDate(dateStr, 0).getTime();
+  for (const a of ctx.appts) {
+    const s = (a.start.getTime() - base) / 60000;
+    const e = (a.end.getTime() - base) / 60000;
+    if (overlaps(s, e)) return { kind: "appointment", message: `${span} y se cruza con otra cita (de ${clock(s)} a ${clock(e)}).` };
+  }
+  for (const c of ctx.closures) {
+    if (c.startDate > dateStr || c.endDate < dateStr || c.startMin == null) continue;
+    const e = c.endMin ?? 1440;
+    if (overlaps(c.startMin, e)) {
+      return { kind: "block", message: `${span} y se cruza con un bloqueo (de ${clock(c.startMin)} a ${clock(e)}${c.reason ? `, ${c.reason}` : ""}).` };
+    }
+  }
+  for (const b of ctx.breaks) {
+    if (b.weekday != null && b.weekday !== wd) continue;
+    const s = hhmmToMin(b.start);
+    const e = hhmmToMin(b.end);
+    if (overlaps(s, e)) return { kind: "break", message: `${span} y se cruza con el descanso "${b.label}" (de ${clock(s)} a ${clock(e)}).` };
+  }
+  return null;
+}
+
+function clock(min) {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${h >= 12 && h < 24 ? "p. m." : "a. m."}`;
+}
+function durationLabel(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+}
+
 // Minutos en que el estudio atiende ese día: horario del día menos descansos y bloqueos por horas.
 // 0 si está cerrado (día libre, festivo o bloqueo de día completo). Se usa para calcular la ocupación.
 export function workMinutes(ctx, dateStr) {

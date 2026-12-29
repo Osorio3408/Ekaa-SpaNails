@@ -58,8 +58,9 @@ export async function createManualAppointment(_prev, fd) {
     phone: str(fd, "phone"),
     notes: str(fd, "notes"),
     admin: true,
+    force: fd.get("force") === "on",
   });
-  if (res.error) return { error: res.error };
+  if (res.error) return { error: res.error, needsForce: !!res.needsForce };
   refresh();
   redirect(`/admin?fecha=${date}`);
 }

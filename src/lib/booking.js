@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { prisma } from "./db";
-import { loadContext, slotsForDate } from "./availability";
+import { conflictAt, loadContext, slotsForDate } from "./availability";
 import { isDateStr, toDate, todayStr, addDays } from "./time";
 import { normalizePhone } from "./settings";
 import { TERMS_VERSION } from "./legal";
@@ -41,7 +41,8 @@ export function appointmentItems(a) {
   return [{ id: a.serviceId, name: a.serviceName, price: a.price, durationMin: Math.round((a.end - a.start) / 60000) }];
 }
 
-// Crea una cita. Si admin = true no aplica anticipación mínima ni horarios de atención (solo evita choques).
+// Crea una cita. Siempre revisa la cita completa (inicio + suma de duraciones) contra la agenda.
+// Si admin = true no aplica la anticipación mínima, y puede saltarse horario/descansos/bloqueos con force.
 // En línea (admin = false) exige aceptar los Términos y guarda la prueba de aceptación.
 export async function createAppointment({
   serviceIds,
@@ -55,6 +56,7 @@ export async function createAppointment({
   rescheduleToken,
   acceptTerms = false,
   photoConsent = false,
+  force = false, // solo panel: agendar fuera del horario, en un descanso o en un bloqueo
 }) {
   name = String(name || "").trim().slice(0, 80);
   notes = String(notes || "").trim().slice(0, 300);
@@ -83,13 +85,17 @@ export async function createAppointment({
       // La cita que se va a reprogramar no debe bloquear su propio horario
       ctx.appts = ctx.appts.filter((a) => a.start.getTime() !== old.start.getTime() || a.end.getTime() !== old.end.getTime());
     }
+    // La cita completa (con la suma de todos los servicios) debe caber en la agenda
     if (!slotsForDate(ctx, date, sel.durationMin).includes(min)) {
-      return { error: "Ese horario ya no está disponible. Elige otro." };
+      const c = conflictAt(ctx, date, min, sel.durationMin);
+      return { error: c ? `Ese horario no está disponible. ${c.message} Elige otra hora.` : "Ese horario ya no está disponible. Elige otro." };
     }
   } else {
-    const s = toDate(date, min);
-    const e = toDate(date, min + sel.durationMin);
-    if (ctx.appts.some((a) => s < a.end && e > a.start)) return { error: "Ya hay una cita en ese horario." };
+    // Panel: misma revisión de agenda. Cruzar otra cita nunca se permite; atender fuera del horario,
+    // en un descanso o en un bloqueo solo si la administradora lo confirma (force).
+    const c = conflictAt(ctx, date, min, sel.durationMin);
+    if (c?.kind === "appointment") return { error: `${c.message} Elige otra hora.` };
+    if (c && !force) return { error: c.message, needsForce: true };
   }
 
   const start = toDate(date, min);
