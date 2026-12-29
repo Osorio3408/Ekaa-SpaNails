@@ -1,8 +1,12 @@
+import { guardPage } from "@/lib/auth";
 import { X } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { holidaysOfYear } from "@/lib/holidays";
 import { WEEKDAYS, formatDateShort, minToHhmm, todayStr } from "@/lib/time";
-import { addBreak, addClosure, deleteBreak, deleteClosure, saveWorkDays, toggleHolidayOpen } from "../../actions";
+import { addBreak, deleteBreak, deleteClosure, saveWorkDays, toggleHolidayOpen } from "../../actions";
+import { getSettings } from "@/lib/settings";
+import { siteUrl } from "@/lib/site";
+import ClosureForm from "./ClosureForm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -26,14 +30,17 @@ function TimeRange({ startName, endName, start, end, required, className = "" })
 const DEFAULT = { isOpen: true, start: "09:00", end: "18:00" };
 
 export default async function SchedulePage() {
+  await guardPage();
   const today = todayStr();
   const year = Number(today.slice(0, 4));
-  const [days, breaks, closures, overrides] = await Promise.all([
+  const [days, breaks, closures, overrides, s] = await Promise.all([
     prisma.workDay.findMany(),
     prisma.break.findMany({ orderBy: [{ weekday: "asc" }, { start: "asc" }] }),
     prisma.closure.findMany({ where: { endDate: { gte: today } }, orderBy: { startDate: "asc" } }),
     prisma.holidayOverride.findMany(),
+    getSettings(),
   ]);
+  const salonName = s.salonName;
   const open = new Set(overrides.map((o) => o.date));
   const holidays = [...holidaysOfYear(year), ...holidaysOfYear(year + 1)].filter((h) => h.date >= today).slice(0, 12);
 
@@ -103,28 +110,9 @@ export default async function SchedulePage() {
             </form>
           ))}
         </div>
-        <form action={addClosure} className="card mt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
-            <div>
-              <Label>Desde</Label>
-              <Input type="date" name="startDate" min={today} required />
-            </div>
-            <div>
-              <Label>Hasta (opcional)</Label>
-              <Input type="date" name="endDate" min={today} />
-            </div>
-            <div>
-              <Label>Hora inicio</Label>
-              <Input type="time" name="startTime" />
-            </div>
-            <div>
-              <Label>Hora fin</Label>
-              <Input type="time" name="endTime" />
-            </div>
-          </div>
-          <Input name="reason" placeholder="Motivo (opcional)" />
-          <SubmitButton className="w-full" pendingText="Agregando…">Agregar bloqueo</SubmitButton>
-        </form>
+        <div className="mt-3">
+          <ClosureForm today={today} salonName={salonName} base={siteUrl()} />
+        </div>
       </section>
 
       <section>

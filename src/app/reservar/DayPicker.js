@@ -74,6 +74,7 @@ function Strip({ dayKeys, date, onSelect }) {
             key={d}
             ref={active ? selectedRef : null}
             type="button"
+            aria-pressed={active}
             onClick={() => onSelect(d)}
             className={`flex min-w-[64px] flex-col items-center rounded-2xl px-3 py-3 ring-1 transition ${
               active ? "bg-primary text-white shadow-soft ring-primary" : "bg-white ring-primary/20"
@@ -161,6 +162,7 @@ function MonthCalendar({ dayKeys, available, date, onSelect }) {
               key={ds}
               type="button"
               disabled={!open}
+              aria-pressed={selected}
               onClick={() => onSelect(ds)}
               aria-label={open ? `Elegir ${day} de ${MONTHS[m - 1]}` : `${day} de ${MONTHS[m - 1]}, sin cupo`}
               className={`relative flex aspect-square flex-col items-center justify-center rounded-xl text-sm transition ${

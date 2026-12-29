@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, List, Lock, Plus } from "lucide-react";
@@ -9,7 +10,8 @@ import {
   addDays, formatDateLong, formatDateShort, formatMoney, formatTime, isDateStr, localParts, toDate, todayStr, weekdayOf,
 } from "@/lib/time";
 import { holidayMap } from "@/lib/holidays";
-import { addClosure, setStatus } from "../actions";
+import { setStatus } from "../actions";
+import ClosureForm from "./horario/ClosureForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,7 +41,8 @@ function ListSkeleton() {
   );
 }
 
-export default function AgendaPage({ searchParams }) {
+export default async function AgendaPage({ searchParams }) {
+  await guardPage();
   const today = todayStr();
   const date = isDateStr(searchParams?.fecha) ? searchParams.fecha : today;
   const vista = VIEWS.some(([v]) => v === searchParams?.vista) ? searchParams.vista : "lista";
@@ -69,6 +72,9 @@ export default function AgendaPage({ searchParams }) {
 
       <Suspense fallback={<Skeleton className="mt-3 h-14 w-full" />}>
         <PendingBox vista={vista} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ToCloseBox />
       </Suspense>
 
       {vista === "mes" && (
@@ -121,31 +127,63 @@ function DayNav({ date, today, vista }) {
 }
 
 // Bloquear un rato del día sin ir a Horario (cita médica, diligencia, etc.)
-function QuickBlock({ date }) {
+async function QuickBlock({ date }) {
+  const { salonName } = await getSettings();
+  const base = siteUrl();
   return (
     <details className="mt-4 rounded-2xl bg-white ring-1 ring-primary/10">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-ink/70">
         <Lock className="h-4 w-4 text-primary" /> Bloquear un rato este día
       </summary>
-      <form action={addClosure} className="space-y-3 px-4 pb-4">
-        <input type="hidden" name="startDate" value={date} />
-        <input type="hidden" name="endDate" value={date} />
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          <Input type="time" name="startTime" defaultValue="12:00" required aria-label="Desde" />
-          <span className="text-ink/50">–</span>
-          <Input type="time" name="endTime" defaultValue="13:00" required aria-label="Hasta" />
-        </div>
-        <Input name="reason" placeholder="Motivo (opcional)" />
-        <SubmitButton size="sm" className="w-full" pendingText="Bloqueando…">Bloquear</SubmitButton>
-        <p className="text-xs text-ink/55">Las clientas no podrán reservar en ese rato. Lo quitas en Horario → Bloqueos.</p>
-      </form>
+      <div className="px-4 pb-4">
+        <ClosureForm quickDate={date} salonName={salonName} base={base} />
+        <p className="mt-2 text-xs text-ink/55">Las clientas no podrán reservar en ese rato. Lo quitas en Horario → Bloqueos.</p>
+      </div>
+    </details>
+  );
+}
+
+// Citas que ya pasaron y siguen como pendientes o confirmadas: hay que marcarlas
+// (Realizada, No asistió o Cancelada) para que Análisis y la ficha de la clienta sean exactos.
+async function ToCloseBox() {
+  const where = { status: { in: ["PENDING", "CONFIRMED"] }, end: { lt: new Date(), gte: new Date(Date.now() - 90 * 86400000) } };
+  const [count, list] = await Promise.all([
+    prisma.appointment.count({ where }),
+    prisma.appointment.findMany({ where, orderBy: { start: "desc" }, take: 8, select: { id: true, start: true, clientName: true } }),
+  ]);
+  if (!count) return null;
+  return (
+    <details className="mt-3 rounded-2xl bg-sky-50 ring-1 ring-sky-200">
+      <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-sky-900">
+        {count === 1 ? "1 cita pasada por cerrar" : `${count} citas pasadas por cerrar`}
+        <span className="float-right text-sky-700">▾</span>
+      </summary>
+      <p className="px-4 text-xs text-sky-900/80">Márcalas como Realizada, No asistió o Cancelada para que los ingresos cuadren.</p>
+      <ul className="divide-y divide-sky-200/70 px-4 pb-2">
+        {list.map((a) => {
+          const p = localParts(a.start);
+          return (
+            <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 truncate">
+                <b>{a.clientName}</b> · {formatDateShort(p.dateStr)} {formatTime(p.min)}
+              </span>
+              <Button asChild size="xs" variant="outline">
+                <Link href={`${href("lista", p.dateStr)}#cita-${a.id}`}>Ver</Link>
+              </Button>
+            </li>
+          );
+        })}
+        {count > list.length && <li className="py-2 text-xs text-sky-900/70">y {count - list.length} más…</li>}
+      </ul>
     </details>
   );
 }
 
 async function PendingBox({ vista }) {
-  const [pending, s] = await Promise.all([
-    prisma.appointment.findMany({ where: { status: "PENDING", start: { gte: new Date() } }, orderBy: { start: "asc" }, take: 15 }),
+  const where = { status: "PENDING", start: { gte: new Date() } };
+  const [pending, total, s] = await Promise.all([
+    prisma.appointment.findMany({ where, orderBy: { start: "asc" }, take: 15 }),
+    prisma.appointment.count({ where }),
     getSettings(),
   ]);
   if (pending.length === 0) return null;
@@ -153,9 +191,10 @@ async function PendingBox({ vista }) {
   return (
     <details className="mt-3 rounded-2xl bg-amber-50 ring-1 ring-amber-200" open={pending.length <= 3}>
       <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-amber-900">
-        {pending.length === 1 ? "1 cita pendiente por confirmar" : `${pending.length} citas pendientes por confirmar`}
+        {total === 1 ? "1 cita pendiente por confirmar" : `${total} citas pendientes por confirmar`}
         <span className="float-right text-amber-700">▾</span>
       </summary>
+      {total > pending.length && <p className="px-4 text-xs text-amber-900/80">Se muestran las {pending.length} más próximas.</p>}
       <ul className="divide-y divide-amber-200/70 px-4 pb-2">
         {pending.map((a) => {
           const p = localParts(a.start);
@@ -313,13 +352,15 @@ async function DayHours({ date, today }) {
 }
 
 async function DayList({ date }) {
-  const [s, appts] = await Promise.all([
+  const [s, all] = await Promise.all([
     getSettings(),
     prisma.appointment.findMany({
-      where: { start: { gte: toDate(date, 0), lt: toDate(addDays(date, 1), 0) }, status: { not: "CANCELLED" } },
+      where: { start: { gte: toDate(date, 0), lt: toDate(addDays(date, 1), 0) } },
       orderBy: { start: "asc" },
     }),
   ]);
+  const appts = all.filter((a) => a.status !== "CANCELLED");
+  const cancelled = all.filter((a) => a.status === "CANCELLED");
   const holiday = holidayMap(Number(date.slice(0, 4)), Number(date.slice(0, 4)))[date];
   const total = appts.filter((a) => a.status !== "NOSHOW").reduce((t, a) => t + a.price, 0);
   const phones = [...new Set(appts.map((a) => a.phone))];
@@ -367,6 +408,21 @@ async function DayList({ date }) {
           />
         ))}
       </div>
+
+      {/* Canceladas del día: para ver el motivo o reactivarlas */}
+      {cancelled.length > 0 && (
+        <details className="mt-4 rounded-2xl bg-white ring-1 ring-primary/10">
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-ink/70">
+            {cancelled.length === 1 ? "1 cita cancelada este día" : `${cancelled.length} citas canceladas este día`}
+            <span className="float-right text-ink/50">▾</span>
+          </summary>
+          <div className="space-y-3 p-3 pt-0">
+            {cancelled.map((a) => (
+              <AppointmentCard key={a.id} a={a} s={s} visitsDone={visits[a.phone] || 0} base={base} />
+            ))}
+          </div>
+        </details>
+      )}
     </>
   );
 }

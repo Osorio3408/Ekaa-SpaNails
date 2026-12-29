@@ -3,7 +3,7 @@ import { hhmmToMin, localParts, minToHhmm, toDate, weekdayOf } from "@/lib/time"
 import { dayStatus } from "@/lib/availability";
 import { STATUS } from "./AppointmentCard";
 
-const PX = 1.1; // píxeles por minuto
+const PX = 1.4; // píxeles por minuto (30 min ≈ 42 px, fácil de tocar)
 const WD = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const COLORS = {
   PENDING: "bg-amber-100 text-amber-900 ring-amber-300",
@@ -42,7 +42,8 @@ export function TimeGrid({ ctx, dates, appts, today }) {
   const height = (to - from) * PX;
   const hours = [];
   for (let h = from; h <= to; h += 60) hours.push(h);
-  const step = 30;
+  // Mismo intervalo que usan las clientas al reservar (Ajustes → intervalo de horas); mínimo 15 min para que se pueda tocar
+  const step = Math.max(15, ctx.settings?.slotStepMin || 30);
   const many = dates.length > 1;
 
   return (
@@ -84,10 +85,10 @@ export function TimeGrid({ ctx, dates, appts, today }) {
                       key={t}
                       href={`/admin/citas/nueva?fecha=${d}&hora=${minToHhmm(t)}`}
                       title={`Agendar a las ${minToHhmm(t)}`}
-                      className="group absolute inset-x-0.5 flex items-center justify-center rounded-md text-[10px] text-transparent transition hover:bg-primary/5 hover:text-primary"
+                      className="group absolute inset-x-0.5 flex items-center justify-center rounded-md text-[10px] text-primary/25 transition hover:bg-primary/5 hover:text-primary active:bg-primary/10"
                       style={{ top: (t - from) * PX + 1, height: step * PX - 2 }}
                     >
-                      + {minToHhmm(t)}
+                      {many ? "+" : `+ ${minToHhmm(t)}`}
                     </Link>
                   );
                 })}

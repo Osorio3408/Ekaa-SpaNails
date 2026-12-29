@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import { Cake, Hourglass, RotateCcw } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getSettings, waLink } from "@/lib/settings";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 const first = (n) => n.trim().split(/\s+/)[0];
 
 export default async function RemindersPage() {
+  await guardPage();
   const today = todayStr();
   const s = await getSettings();
   const base = siteUrl();
@@ -64,15 +66,24 @@ export default async function RemindersPage() {
 
   // ---- Cumpleaños en los próximos 7 días ----
   const nextDays = Array.from({ length: 7 }, (_, i) => addDays(today, i).slice(5));
-  const lastName = new Map();
-  for (const a of doneAll) if (!lastName.has(a.phone)) lastName.set(a.phone, a.clientName);
-  const birthdays = profiles
-    .filter((p) => p.birthday && nextDays.includes(p.birthday))
+  const bdayProfiles = profiles.filter((p) => p.birthday && nextDays.includes(p.birthday));
+  // Nombre de la cita más reciente de cada cumpleañera (aunque aún no tenga citas realizadas)
+  const nameRows = bdayProfiles.length
+    ? await prisma.appointment.findMany({
+        where: { phone: { in: bdayProfiles.map((p) => p.phone) } },
+        orderBy: { start: "desc" },
+        distinct: ["phone"],
+        select: { phone: true, clientName: true },
+      })
+    : [];
+  const lastName = new Map(nameRows.map((r) => [r.phone, r.clientName]));
+  const birthdays = bdayProfiles
     .map((p) => ({ p, name: lastName.get(p.phone) || "", inDays: nextDays.indexOf(p.birthday) }))
     .filter((x) => x.name)
     .sort((x, y) => x.inDays - y.inDays);
 
-  const waiting = waitlist.filter((w) => w.status === "ESPERANDO");
+  // Las solicitudes para un día que ya pasó no se muestran (la tarea diaria las borra)
+  const waiting = waitlist.filter((w) => w.status === "ESPERANDO" && (!w.preferredDate || w.preferredDate >= today));
   const contacted = waitlist.filter((w) => w.status === "CONTACTADA");
 
   return (

@@ -22,8 +22,19 @@ const all = [
 const mobile = [...all.slice(0, 4), { href: "/admin/mas", label: "Más", Icon: LayoutGrid }];
 const moreHrefs = all.slice(4).map((i) => i.href);
 
-export default function NavBar({ logo, salonName }) {
+// Punto de aviso: reseñas nuevas por revisar (Página) y clientas en lista de espera (Recordar)
+function Dot({ n }) {
+  if (!n) return null;
+  return (
+    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold leading-none text-white">
+      {n > 9 ? "9+" : n}
+    </span>
+  );
+}
+
+export default function NavBar({ logo, salonName, badges = {} }) {
   const path = usePathname();
+  const badge = (href) => (href === "/admin/mas" ? moreHrefs.reduce((t, h) => t + (badges[h] || 0), 0) : badges[href] || 0);
   const isActive = (href) => {
     if (href === "/admin") return path === "/admin" || path.startsWith("/admin/citas");
     if (href === "/admin/mas") return path === "/admin/mas" || moreHrefs.some((h) => path.startsWith(h));
@@ -46,7 +57,10 @@ export default function NavBar({ logo, salonName }) {
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                {label}
+                <span className="flex-1">{label}</span>
+                {badge(href) > 0 && (
+                  <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">{badge(href)}</span>
+                )}
               </Link>
             </li>
           ))}
@@ -68,8 +82,9 @@ export default function NavBar({ logo, salonName }) {
                   aria-current={active ? "page" : undefined}
                   className={`flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-semibold transition-colors ${active ? "text-primary" : "text-ink/55"}`}
                 >
-                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary/10" : ""}`}>
+                  <span className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-primary/10" : ""}`}>
                     <Icon className={`h-5 w-5 ${active ? "stroke-[2.4]" : ""}`} />
+                    <Dot n={badge(href)} />
                   </span>
                   {label}
                 </Link>

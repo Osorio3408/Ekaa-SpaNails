@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -67,7 +68,7 @@ function TestimonialForm({ t, salonName }) {
       <div className="flex gap-2">
         <SubmitButton className="flex-1" pendingText="Guardando…">{t ? "Guardar" : "Agregar opinión"}</SubmitButton>
         {t && (
-          <SubmitButton variant="danger" formAction={deleteTestimonial} formNoValidate aria-label="Eliminar">
+          <SubmitButton variant="danger" formAction={deleteTestimonial} formNoValidate aria-label="Eliminar" confirm="¿Eliminar esta opinión? No se puede deshacer. Para no mostrarla, basta con dejarla oculta.">
             <Trash2 />
           </SubmitButton>
         )}
@@ -100,7 +101,7 @@ function FaqForm({ f }) {
       <div className="flex gap-2">
         <SubmitButton className="flex-1" size="sm" pendingText="Guardando…">{f ? "Guardar" : "Agregar pregunta"}</SubmitButton>
         {f && (
-          <SubmitButton variant="danger" size="sm" formAction={deleteFaq} formNoValidate aria-label="Eliminar">
+          <SubmitButton variant="danger" size="sm" formAction={deleteFaq} formNoValidate aria-label="Eliminar" confirm="¿Eliminar esta pregunta?">
             <Trash2 />
           </SubmitButton>
         )}
@@ -110,6 +111,7 @@ function FaqForm({ f }) {
 }
 
 export default async function PagePage({ searchParams }) {
+  await guardPage();
   const tab = ["contenido", "galeria", "opiniones", "preguntas"].includes(searchParams?.tab) ? searchParams.tab : "contenido";
   const [s, gallery, testimonials, faqs] = await Promise.all([
     getSettings(),
@@ -185,7 +187,7 @@ export default async function PagePage({ searchParams }) {
                 <input type="hidden" name="id" value={g.id} />
                 <img src={g.url} alt="" loading="lazy" className="aspect-square w-full object-cover" />
                 {g.caption && <p className="truncate bg-white px-2 py-1 text-xs">{g.caption}</p>}
-                <SubmitButton variant="danger" size="icon" className="absolute right-2 top-2 !h-8 !w-8" aria-label="Eliminar foto">
+                <SubmitButton variant="danger" size="icon" className="absolute right-2 top-2 !h-9 !w-9" aria-label="Eliminar foto" confirm="¿Eliminar esta foto de la galería?">
                   <Trash2 />
                 </SubmitButton>
               </form>

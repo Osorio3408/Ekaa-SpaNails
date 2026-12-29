@@ -70,9 +70,20 @@ export default async function CitaPage({ params, searchParams }) {
     loyalty = { pos, every: s.loyaltyEvery, reward: s.loyaltyReward, prize: pos === s.loyaltyEvery };
   }
 
+  const needsDeposit = !!s.payInfo && a.status === "PENDING" && !a.depositReceived;
+  const tail = needsDeposit
+    ? a.proofImage
+      ? "Ya subí el comprobante del abono en el enlace de mi cita."
+      : "Te envío el comprobante del abono."
+    : a.status === "PENDING"
+    ? "Quedo atenta a la confirmación."
+    : "";
   const msg = `Hola ${s.salonName}, soy ${a.clientName}. ${isNew ? "Agendé" : "Tengo"} una cita de ${a.serviceName} el ${formatDateLong(
     dateStr
-  )} a las ${formatTime(min)}. ${s.payInfo ? "Te envío el comprobante del anticipo." : "Quedo atenta a la confirmación."}`;
+  )} a las ${formatTime(min)}. ${tail}`.trim();
+  // Términos, numeral 7: cambiar o cancelar desde el enlace solo con la anticipación mínima
+  const hoursLeft = (a.start.getTime() - Date.now()) / 3600000;
+  const inTime = hoursLeft >= s.cancelLimitHrs;
 
   return (
     <main className="mx-auto max-w-md px-5 pb-16 pt-5 md:max-w-xl md:pt-10">
@@ -89,7 +100,7 @@ export default async function CitaPage({ params, searchParams }) {
           </div>
           <h1 className="font-serif text-3xl">¡Tu cita quedó agendada!</h1>
           <p className="mt-1 text-sm text-ink/70">
-            {s.payInfo ? "Envía el comprobante del abono por WhatsApp para confirmarla." : "Te confirmaremos por WhatsApp."}
+            {s.payInfo ? "Sube aquí el comprobante del abono (o envíalo por WhatsApp) para confirmarla." : "Te confirmaremos por WhatsApp."}
           </p>
         </div>
       )}
@@ -199,8 +210,15 @@ export default async function CitaPage({ params, searchParams }) {
         </section>
       )}
 
-      {/* Abono */}
-      {s.payInfo && active && (
+      {/* Abono recibido: ya no se piden datos de pago */}
+      {active && a.depositReceived && (
+        <p className="card mt-4 flex items-center gap-2 !p-4 text-sm text-emerald-800">
+          <Check className="h-4 w-4 shrink-0" /> Recibimos tu abono de {formatMoney(a.depositAmount)}. Se descuenta del total el día de tu cita.
+        </p>
+      )}
+
+      {/* Abono pendiente: datos de pago y subida del comprobante */}
+      {active && needsDeposit && (
         <section className="card mt-4 !p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold">
@@ -243,11 +261,11 @@ export default async function CitaPage({ params, searchParams }) {
         {s.whatsapp && (
           <Button asChild size="lg" className="w-full">
             <a href={waLink(s.whatsapp, msg)}>
-              <MessageCircle /> {isNew && s.payInfo ? "Enviar comprobante por WhatsApp" : "Escribir por WhatsApp"}
+              <MessageCircle /> {needsDeposit && !a.proofImage ? "Enviar comprobante por WhatsApp" : "Escribir por WhatsApp"}
             </a>
           </Button>
         )}
-        {active && (
+        {active && inTime && (
           <div className={`grid gap-3 ${canReschedule ? "grid-cols-2" : "grid-cols-1"}`}>
             {canReschedule && (
               <Button asChild variant="outline" className="w-full">
@@ -256,13 +274,19 @@ export default async function CitaPage({ params, searchParams }) {
                 </Link>
               </Button>
             )}
-            <CancelButton token={a.token} />
+            <CancelButton token={a.token} depositReceived={a.depositReceived} cancelLimitHrs={s.cancelLimitHrs} />
           </div>
         )}
-        {active && !canReschedule && (
+        {active && inTime && !canReschedule && (
           <p className="text-center text-xs text-ink/60">Ya usaste el cambio de fecha permitido. Para otro cambio, escríbenos por WhatsApp.</p>
         )}
-        {["DONE", "CANCELLED", "NOSHOW"].includes(a.status) && items.length > 0 && (
+        {active && !inTime && (
+          <p className="rounded-2xl bg-amber-50 p-3 text-center text-xs text-amber-900 ring-1 ring-amber-200">
+            Faltan menos de {s.cancelLimitHrs} horas para tu cita, así que ya no se puede cambiar ni cancelar desde aquí. Si tienes un imprevisto,
+            escríbenos por WhatsApp. Según los términos, una cancelación a esta altura no devuelve el abono.
+          </p>
+        )}
+        {!active && items.length > 0 && (
           <Button asChild variant={a.status === "DONE" ? "default" : "outline"} size="lg" className="w-full">
             <Link href={`/reservar?servicio=${items.map((i) => i.id).join(",")}`}>
               <RotateCcw /> Reservar otra vez

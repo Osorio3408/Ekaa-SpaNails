@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import {
   ArrowDownRight, ArrowUpRight, CalendarCheck, CalendarClock, Gauge, Lightbulb, Minus, Receipt, Star, UserCheck, UserPlus, UserX, Wallet,
@@ -117,6 +118,7 @@ function Bars({ rows }) {
 }
 
 export default async function AnalyticsPage({ searchParams }) {
+  await guardPage();
   const key = PERIODS[searchParams?.periodo] ? searchParams.periodo : "mes";
   const s = await computeStats(key);
   const { cur } = s;

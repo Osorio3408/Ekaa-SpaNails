@@ -5,7 +5,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // Botón para formularios con server actions: muestra un indicador mientras se procesa.
-export function SubmitButton({ children, pendingText, variant, size, className, formAction, formNoValidate, disabled, ...props }) {
+// `confirm`: texto de confirmación antes de enviar (para borrar cosas sin poder deshacer).
+export function SubmitButton({ children, pendingText, variant, size, className, formAction, formNoValidate, disabled, confirm, onClick, ...props }) {
   const { pending } = useFormStatus();
   return (
     <Button
@@ -15,6 +16,13 @@ export function SubmitButton({ children, pendingText, variant, size, className, 
       className={className}
       formAction={formAction}
       formNoValidate={formNoValidate}
+      onClick={(e) => {
+        if (confirm && !window.confirm(confirm)) {
+          e.preventDefault();
+          return;
+        }
+        onClick?.(e);
+      }}
       {...props}
       disabled={pending || disabled}
     >

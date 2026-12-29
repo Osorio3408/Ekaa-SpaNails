@@ -17,8 +17,10 @@ const clock = (m) => {
 };
 
 // Formulario de cita del panel: sirve para crear (createManualAppointment) y para editar (editAppointment).
-export default function ManualForm({ services, action, initial = {}, submitLabel = "Guardar cita" }) {
+export default function ManualForm({ services, action, initial = {}, submitLabel = "Guardar cita", clients = [] }) {
   const [state, formAction] = useFormState(action, null);
+  const [name, setName] = useState(initial.name || "");
+  const [phone, setPhone] = useState(initial.phone || "");
   const [ids, setIds] = useState(initial.serviceIds || []);
   const [time, setTime] = useState(initial.time || "09:00");
   const total = ids.reduce((t, id) => t + (services.find((s) => s.id === id)?.durationMin || 0), 0);
@@ -79,11 +81,33 @@ export default function ManualForm({ services, action, initial = {}, submitLabel
       )}
       <div>
         <Label>Nombre</Label>
-        <Input name="name" defaultValue={initial.name} required />
+        <Input
+          name="name"
+          value={name}
+          onChange={(e) => {
+            const v = e.target.value;
+            setName(v);
+            // Si coincide con una clienta conocida, se llena su celular
+            const c = clients.find((x) => x.name.toLowerCase() === v.trim().toLowerCase());
+            if (c && !phone) setPhone(c.phone);
+          }}
+          list={clients.length ? "clientas-conocidas" : undefined}
+          autoComplete="off"
+          required
+        />
+        {clients.length > 0 && (
+          <datalist id="clientas-conocidas">
+            {clients.map((c) => (
+              <option key={c.phone} value={c.name}>
+                {c.phone}
+              </option>
+            ))}
+          </datalist>
+        )}
       </div>
       <div>
         <Label>Celular</Label>
-        <Input name="phone" type="tel" inputMode="tel" defaultValue={initial.phone} required />
+        <Input name="phone" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
       </div>
       <div>
         <Label>Notas</Label>

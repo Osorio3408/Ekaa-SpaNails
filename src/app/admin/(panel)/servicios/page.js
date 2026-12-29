@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import { Plus, Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { saveService, deleteService } from "../../actions";
@@ -7,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/submit-button";
 import { ImageField } from "@/components/image-field";
+import { formatDuration, formatMoney } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +109,13 @@ function ServiceForm({ s }) {
       <div className="flex gap-2">
         <SubmitButton className="flex-1" pendingText="Guardando…">{s ? "Guardar" : "Agregar servicio"}</SubmitButton>
         {s && (
-          <SubmitButton variant="danger" formAction={deleteService} formNoValidate aria-label="Eliminar servicio">
+          <SubmitButton
+            variant="danger"
+            formAction={deleteService}
+            formNoValidate
+            aria-label="Eliminar servicio"
+            confirm={`¿Eliminar “${s.name}”? No se puede deshacer. Si solo quieres que no aparezca, apaga “Visible para clientas”.`}
+          >
             <Trash2 />
           </SubmitButton>
         )}
@@ -117,6 +125,7 @@ function ServiceForm({ s }) {
 }
 
 export default async function ServicesPage() {
+  await guardPage();
   const services = await prisma.service.findMany({ orderBy: [{ isExtra: "asc" }, { sortOrder: "asc" }, { id: "asc" }] });
   return (
     <main className="px-5 pt-6">
@@ -131,8 +140,30 @@ export default async function ServicesPage() {
             <ServiceForm key={services.length} />
           </div>
         </details>
+        {/* Cada servicio plegado: se ve nombre, duración y precio; se abre para editar */}
         {services.map((s) => (
-          <ServiceForm key={s.id} s={s} />
+          <details key={s.id} className="group rounded-3xl bg-white ring-1 ring-primary/10">
+            <summary className="flex cursor-pointer list-none items-center gap-3 p-3">
+              {s.image ? (
+                <img src={s.image} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <span className="h-12 w-12 shrink-0 rounded-xl bg-primary/10" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{s.name}</span>
+                <span className="block text-xs text-ink/60">
+                  {formatDuration(s.durationMin)} · {s.priceFrom ? "desde " : ""}
+                  {formatMoney(s.price)}
+                  {s.isExtra ? " · extra" : ""}
+                  {!s.active ? " · oculto" : !s.onlineBooking ? " · solo WhatsApp" : ""}
+                </span>
+              </span>
+              <span className="text-primary transition group-open:rotate-180">▾</span>
+            </summary>
+            <div className="p-2 pt-0">
+              <ServiceForm s={s} />
+            </div>
+          </details>
         ))}
       </div>
     </main>

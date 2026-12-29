@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -8,23 +9,35 @@ import { Input } from "@/components/ui/input";
 export const dynamic = "force-dynamic";
 
 export default async function ClientsPage({ searchParams }) {
+  await guardPage();
   const q = String(searchParams?.q || "").trim().toLowerCase();
-  const appts = await prisma.appointment.findMany({ orderBy: { start: "desc" } });
-  const profiles = await prisma.clientProfile.findMany({ select: { phone: true, notes: true, birthday: true } });
-  const profileByPhone = new Map(profiles.map((p) => [p.phone, p]));
+  // Totales calculados en la base de datos (no se cargan todas las citas)
   const now = new Date();
+  const notAnon = { NOT: { phone: { startsWith: "anon-" } } };
+  const [names, done, upcoming, noshows, profiles] = await Promise.all([
+    prisma.appointment.findMany({ where: notAnon, orderBy: { start: "desc" }, distinct: ["phone"], select: { phone: true, clientName: true } }),
+    prisma.appointment.groupBy({ by: ["phone"], where: { ...notAnon, status: "DONE" }, _count: { _all: true }, _sum: { price: true }, _max: { start: true } }),
+    prisma.appointment.groupBy({ by: ["phone"], where: { ...notAnon, status: { in: ["PENDING", "CONFIRMED"] }, start: { gt: now } }, _count: { _all: true } }),
+    prisma.appointment.groupBy({ by: ["phone"], where: { ...notAnon, status: "NOSHOW" }, _count: { _all: true } }),
+    prisma.clientProfile.findMany({ select: { phone: true, notes: true, birthday: true } }),
+  ]);
+  const profileByPhone = new Map(profiles.map((p) => [p.phone, p]));
+  const doneBy = new Map(done.map((r) => [r.phone, r]));
+  const upBy = new Map(upcoming.map((r) => [r.phone, r._count._all]));
+  const nsBy = new Map(noshows.map((r) => [r.phone, r._count._all]));
   const map = new Map();
-  for (const a of appts) {
-    if (isAnon(a.phone)) continue;
-    const c = map.get(a.phone) || { phone: a.phone, name: a.clientName, visits: 0, spent: 0, last: null, upcoming: 0, noshow: 0 };
-    if (a.status === "DONE") {
-      c.visits++;
-      c.spent += a.price;
-      if (!c.last) c.last = a.start;
-    }
-    if (["PENDING", "CONFIRMED"].includes(a.status) && a.start > now) c.upcoming++;
-    if (a.status === "NOSHOW") c.noshow++;
-    map.set(a.phone, c);
+  for (const n of names) {
+    if (isAnon(n.phone)) continue;
+    const d = doneBy.get(n.phone);
+    map.set(n.phone, {
+      phone: n.phone,
+      name: n.clientName,
+      visits: d?._count._all || 0,
+      spent: d?._sum.price || 0,
+      last: d?._max.start || null,
+      upcoming: upBy.get(n.phone) || 0,
+      noshow: nsBy.get(n.phone) || 0,
+    });
   }
   let clients = [...map.values()].sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
   if (q) {
@@ -73,7 +86,7 @@ export default async function ClientsPage({ searchParams }) {
           );
         })}
       </div>
-      <p className="mt-4 text-xs text-ink/55">Con 2 o más inasistencias, la reserva en línea le pide escribir por WhatsApp (se cambia en Ajustes).</p>
+      <p className="mt-4 text-xs text-ink/55">Con varias inasistencias, la reserva en línea le pide escribir por WhatsApp (el número se cambia en Ajustes → Protección de la agenda).</p>
     </main>
   );
 }

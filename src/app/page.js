@@ -194,7 +194,7 @@ export default async function Home() {
           {services.map((sv) => (
             <Link key={sv.id} href={`/reservar?servicio=${sv.id}`} className="card group flex gap-4 !p-3 transition active:scale-[0.99] md:flex-col md:gap-0 md:!p-0 md:overflow-hidden md:hover:-translate-y-1 md:hover:shadow-xl">
               {sv.image ? (
-                <img src={sv.image} alt={sv.name} loading="lazy" className="h-24 w-24 shrink-0 rounded-2xl object-cover md:aspect-[4/3] md:h-auto md:w-full md:rounded-none md:transition md:duration-500 md:group-hover:scale-105" />
+                <img src={sv.image} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-2xl object-cover md:aspect-[4/3] md:h-auto md:w-full md:rounded-none md:transition md:duration-500 md:group-hover:scale-105" />
               ) : (
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary/50 md:aspect-[4/3] md:h-auto md:w-full md:rounded-none">
                   <Sparkles />
@@ -245,7 +245,7 @@ export default async function Home() {
           {[
             [Sparkles, "Elige tu servicio", "Mira precios y duración antes de reservar."],
             [CalendarDays, "Escoge día y hora", "Solo verás los horarios que de verdad están libres."],
-            [MessageCircle, "Confirma por WhatsApp", s.payInfo ? "Envía el comprobante del abono y listo." : "Te confirmamos y te recordamos tu cita."],
+            [MessageCircle, "Deja tus datos", s.payInfo ? "Sube el comprobante del abono y te confirmamos por WhatsApp." : "Te confirmamos y te recordamos tu cita por WhatsApp."],
           ].map(([Icon, title, text], i) => (
             <li key={title} className="card flex items-start gap-4 md:flex-col md:items-center md:p-8 md:text-center">
               <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">

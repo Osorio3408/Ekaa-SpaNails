@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/submit-button";
 import ReviewLink from "../ReviewLink";
 import WaActionButton from "./WaActionButton";
+import StatusActions from "./StatusActions";
 
 export const STATUS = {
   PENDING: ["Pendiente", "bg-amber-100 text-amber-800"],
@@ -20,15 +21,6 @@ export const STATUS = {
   DONE: ["Realizada", "bg-sky-100 text-sky-800"],
 };
 
-function StatusBtn({ id, status, children, variant = "outline" }) {
-  return (
-    <form action={setStatus}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="status" value={status} />
-      <SubmitButton size="xs" variant={variant}>{children}</SubmitButton>
-    </form>
-  );
-}
 
 // Cuánto le queda a una cita pendiente antes de liberarse sola (Términos, numeral 6)
 function expiryInfo(a, s) {
@@ -191,10 +183,16 @@ export function AppointmentCard({ a, s, review, visitsDone = 0, base = "" }) {
             Confirmar y avisar
           </WaActionButton>
         )}
-        {open && <StatusBtn id={a.id} status="DONE">Realizada</StatusBtn>}
-        {open && <StatusBtn id={a.id} status="NOSHOW">No asistió</StatusBtn>}
-        {open && <StatusBtn id={a.id} status="CANCELLED" variant="danger">Cancelar</StatusBtn>}
-        {!open && <StatusBtn id={a.id} status="CONFIRMED">Reactivar</StatusBtn>}
+        <StatusActions
+          id={a.id}
+          open={open}
+          waCancelUrl={waLink(
+            a.phone,
+            `Hola ${first}, te escribimos de ${s.salonName}. Lamentamos informarte que tu cita de ${a.serviceName} del ${when} quedó cancelada. ${
+              a.depositReceived ? "Escríbenos para reprogramarla o coordinar la devolución de tu abono." : "Escríbenos si quieres reprogramarla."
+            }`
+          )}
+        />
         <Button asChild size="xs" variant="ghost">
           <Link href={`/admin/citas/${a.id}`}>
             <Pencil /> Editar

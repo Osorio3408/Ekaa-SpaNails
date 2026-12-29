@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CalendarCheck, Check, Clock, Loader2, Sparkles } from "lucide-react";
@@ -83,6 +83,11 @@ export default function BookingFlow({
   cancelLimitHrs = 12,
   lateToleranceMin = 10,
   refCode = "",
+  whatsappUrl = "",
+  blockedToken = "",
+  depositAmount = 0,
+  hasPayInfo = false,
+  noServicesWhatsapp = "",
 }) {
   const router = useRouter();
   const lockedServices = !!reschedule?.serviceIds?.length; // al reprogramar se mantienen los mismos servicios
@@ -161,9 +166,16 @@ export default function BookingFlow({
 
   // Disponibilidad con la duración total de los servicios elegidos.
   // Un fallo de conexión o del servidor NO se muestra como "no hay espacio": se ofrece reintentar.
+  // Solo se vuelve a pedir si cambian los servicios o se pide reintentar: al tocar "Atrás" desde
+  // el paso 3, el día y la hora elegidos se conservan.
+  const loadedKey = useRef("");
   useEffect(() => {
     if (step !== 2 || !idsKey) return;
+    const key = `${idsKey}|${reloadKey}`;
+    if (loadedKey.current === key) return;
+    loadedKey.current = key;
     let cancelled = false;
+    let finished = false;
     setDays(null);
     setLoadError("");
     setDate(null);
@@ -176,16 +188,20 @@ export default function BookingFlow({
       .then(async (r) => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok || !d.days) throw new Error(d.error || "No pudimos cargar los horarios.");
+        finished = true;
         if (!cancelled) setDays(d.days);
       })
       .catch((e) => {
-        if (!cancelled) setLoadError(e.name === "AbortError" ? "La conexión está muy lenta." : e.message || "No pudimos cargar los horarios.");
+        if (cancelled) return;
+        loadedKey.current = ""; // permite reintentar
+        setLoadError(e.name === "AbortError" ? "La conexión está muy lenta." : e.message || "No pudimos cargar los horarios.");
       })
       .finally(() => clearTimeout(timer));
     return () => {
       cancelled = true;
       ctrl.abort();
       clearTimeout(timer);
+      if (!finished && loadedKey.current === key) loadedKey.current = ""; // si se interrumpió, se vuelve a pedir
     };
   }, [step, idsKey, reschedule?.token, reloadKey]);
 
@@ -223,10 +239,48 @@ export default function BookingFlow({
     if (!res.ok) {
       setBusy(false);
       setError(data.error || "No se pudo agendar. Intenta de nuevo.");
-      if (data.error?.includes("horario")) setStep(2);
+      if (data.code === "SLOT_TAKEN") {
+        // El horario se ocupó: se vuelven a pedir las horas libres
+        setReloadKey((k) => k + 1);
+        setStep(2);
+      }
       return;
     }
     router.push(`/cita/${data.token}?nueva=1`);
+  }
+
+  // Reprogramación no permitida desde el enlace: solo se explica el motivo y se ofrece WhatsApp
+  // (sin el asistente, para que no se cree por error una segunda cita).
+  if (rescheduleBlocked) {
+    const reason =
+      rescheduleBlocked === "hours"
+        ? `Tu cita es en menos de ${cancelLimitHrs} horas, así que ya no se puede cambiar desde aquí.`
+        : rescheduleBlocked === "count"
+        ? "Esta cita ya se reprogramó la cantidad de veces permitida desde el enlace."
+        : rescheduleBlocked === "services"
+        ? "Uno de los servicios de tu cita solo se puede reprogramar con nosotras."
+        : "Esta cita ya no se puede cambiar desde el enlace.";
+    return (
+      <main className="mx-auto max-w-md px-5 pb-16 pt-10 text-center md:max-w-xl">
+        <Link href="/" aria-label={salonName} className="inline-block">
+          {logoImage ? <img src={logoImage} alt={salonName} className="mx-auto h-10 w-auto" /> : <span className="font-serif text-xl text-primary">{salonName}</span>}
+        </Link>
+        <h1 className="mt-8 font-serif text-3xl">Cambiemos tu cita por WhatsApp</h1>
+        <p className="mt-3 text-sm text-ink/70">{reason} Escríbenos y te ayudamos a encontrar otro horario.</p>
+        <div className="mt-6 flex flex-col gap-3">
+          {whatsappUrl && (
+            <Button asChild size="lg">
+              <a href={whatsappUrl}>Escribir por WhatsApp</a>
+            </Button>
+          )}
+          {reschedule?.token || blockedToken ? (
+            <Button asChild variant="outline" size="lg">
+              <Link href={`/cita/${reschedule?.token || blockedToken}`}>Volver a mi cita</Link>
+            </Button>
+          ) : null}
+        </div>
+      </main>
+    );
   }
 
   const canGoBack = step > 1 && !(lockedServices && step === 2);
@@ -268,7 +322,7 @@ export default function BookingFlow({
           return (
             <li key={label} className="flex flex-col gap-1.5" aria-current={current ? "step" : undefined}>
               <span className={`h-1.5 rounded-full transition-colors ${n <= step ? "bg-primary" : "bg-primary/15"}`} />
-              <span className={`flex items-center gap-1 text-[11px] font-semibold ${current ? "text-primary" : done ? "text-ink/60" : "text-ink/35"}`}>
+              <span className={`flex items-center gap-1 text-[11px] font-semibold ${current ? "text-primary" : done ? "text-ink/65" : "text-ink/55"}`}>
                 {done && <Check className="h-3 w-3" />}
                 {label}
               </span>
@@ -282,19 +336,23 @@ export default function BookingFlow({
           Elige el nuevo horario para tu cita. La anterior se cancelará al confirmar y tu abono pasará a la nueva cita.
         </p>
       )}
-      {rescheduleBlocked && (
-        <p className="mb-4 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-          Tu cita es en menos de {cancelLimitHrs} horas, así que ya no se puede reprogramar desde aquí. Escríbenos por WhatsApp. Si reservas una cita
-          nueva, se tratará como una reserva aparte.
-        </p>
-      )}
+
 
       {/* PASO 1: uno o varios servicios */}
       {step === 1 && (
         <section>
           <h1 className="font-serif text-3xl leading-tight">¿Qué te hacemos hoy?</h1>
           <p className="mt-1 text-sm text-ink/60">Elige uno o varios servicios. Los hacemos uno tras otro en la misma cita.</p>
-          {services.length === 0 && <p className="card mt-5 text-center text-ink/60">Pronto publicaremos nuestros servicios.</p>}
+          {services.length === 0 && (
+            <div className="card mt-5 text-center text-ink/65">
+              <p>Pronto publicaremos nuestros servicios en línea.</p>
+              {noServicesWhatsapp && (
+                <Button asChild className="mt-3">
+                  <a href={noServicesWhatsapp}>Agendar por WhatsApp</a>
+                </Button>
+              )}
+            </div>
+          )}
           <div className="mt-5 space-y-3" role="group" aria-label="Servicios">
             {mainServices.map((s) => {
               const on = selectedIds.includes(s.id);
@@ -557,6 +615,12 @@ export default function BookingFlow({
                 {formatMoney(finalPrice)}
               </span>
             </div>
+            {!reschedule && (depositAmount > 0 || hasPayInfo) && (
+              <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-xs text-ink/70">
+                {depositAmount > 0 ? `Abono para confirmar: ${formatMoney(depositAmount)}.` : "Para confirmar se pide un abono."} Lo pagas por
+                transferencia después de reservar; te mostramos los datos en el siguiente paso y se descuenta del total.
+              </p>
+            )}
           </div>
 
           {/* Código de descuento */}

@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -9,6 +10,7 @@ import { CouponForm, PromoSettingsForm } from "./Forms";
 export const dynamic = "force-dynamic";
 
 export default async function PromotionsPage({ searchParams }) {
+  await guardPage();
   const tab = searchParams?.tab === "fidelidad" ? "fidelidad" : "cupones";
   const [s, coupons] = await Promise.all([getSettings(), prisma.coupon.findMany({ orderBy: [{ active: "desc" }, { createdAt: "desc" }] })]);
   return (
@@ -47,7 +49,7 @@ export default async function PromotionsPage({ searchParams }) {
                 <CouponForm c={c} />
                 <form action={deleteCoupon} className="absolute -right-1 -top-2">
                   <input type="hidden" name="id" value={c.id} />
-                  <SubmitButton variant="danger" size="icon" className="!h-8 !w-8 rounded-full shadow" aria-label="Eliminar cupón">
+                  <SubmitButton variant="danger" size="icon" className="!h-9 !w-9 rounded-full shadow" aria-label="Eliminar cupón" confirm={`¿Eliminar el código ${c.code}? Para pausarlo, apágalo en lugar de borrarlo.`}>
                     <Trash2 />
                   </SubmitButton>
                 </form>

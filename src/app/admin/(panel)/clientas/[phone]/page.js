@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Gift, MessageCircle, Star, Trash2, UserPlus } from "lucide-react";
@@ -20,6 +21,7 @@ export const dynamic = "force-dynamic";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
 export default async function ClientProfilePage({ params }) {
+  await guardPage();
   const phone = decodeURIComponent(params.phone);
   if (isAnon(phone)) notFound();
   const appts = await prisma.appointment.findMany({ where: { phone }, orderBy: { start: "desc" } });
@@ -77,7 +79,7 @@ export default async function ClientProfilePage({ params }) {
           </a>
         </Button>
         <Button asChild size="sm" variant="outline">
-          <Link href={`/admin/citas/nueva`}>Agendar cita</Link>
+          <Link href={`/admin/citas/nueva?nombre=${encodeURIComponent(name)}&tel=${encodeURIComponent(phone)}`}>Agendar cita</Link>
         </Button>
       </div>
 

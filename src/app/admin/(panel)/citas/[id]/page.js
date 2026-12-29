@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -9,6 +10,7 @@ import ManualForm from "../nueva/ManualForm";
 export const dynamic = "force-dynamic";
 
 export default async function EditAppointmentPage({ params }) {
+  await guardPage();
   const id = Number(params.id);
   if (!Number.isInteger(id)) notFound();
   const a = await prisma.appointment.findUnique({ where: { id } });

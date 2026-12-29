@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { AlertTriangle, Bell, CheckCircle2, ChevronRight, Circle, Database, Download, ShieldCheck, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -14,6 +15,7 @@ import PasswordForm from "./PasswordForm";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
+  await guardPage();
   const s = await getSettings();
   const [checklist, errors] = await Promise.all([publishChecklist(s), prisma.errorLog.findMany({ orderBy: { createdAt: "desc" }, take: 10 })]);
   const missing = checklist.filter((i) => !i.ok);

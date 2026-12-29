@@ -1,3 +1,4 @@
+import { guardPage } from "@/lib/auth";
 import Link from "next/link";
 import { ChevronRight, Clock, Globe, Settings, Sparkles, Tag } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -5,6 +6,7 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function MorePage() {
+  await guardPage();
   const [pendingReviews, waitlist] = await Promise.all([
     prisma.testimonial.count({ where: { source: "cliente", active: false } }),
     prisma.waitlistEntry.count({ where: { status: "ESPERANDO" } }),

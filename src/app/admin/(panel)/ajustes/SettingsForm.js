@@ -25,10 +25,11 @@ export default function SettingsForm({ s }) {
         <h2 className="font-semibold">Mi salón</h2>
         <Field label="Nombre"><Input name="salonName" defaultValue={s.salonName} required /></Field>
         <Field label="Dirección"><Input name="address" defaultValue={s.address} /></Field>
-        <Field label="WhatsApp (con 57, ej: 573001234567)">
-          <Input name="whatsapp" defaultValue={s.whatsapp} inputMode="tel" />
+        <Field label="WhatsApp del salón">
+          <Input name="whatsapp" defaultValue={s.whatsapp} inputMode="tel" placeholder="300 123 4567" />
+          <p className="mt-1 text-xs text-ink/55">Si escribes el celular de 10 dígitos, el 57 de Colombia se agrega solo.</p>
         </Field>
-        <Field label="Datos para el anticipo (cuenta, llave, etc.)">
+        <Field label="Datos para el abono (cuenta, llave, etc.)">
           <Textarea name="payInfo" defaultValue={s.payInfo} rows={3} placeholder={"Bancolombia ahorros 000-000000-00\nLlave: 3001234567"} />
           <p className="mt-1 text-xs text-ink/55">Una cuenta o llave por línea: la clienta podrá copiar cada una con un toque.</p>
         </Field>
@@ -143,9 +144,12 @@ export default function SettingsForm({ s }) {
         </p>
       </section>
 
-      {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {state?.ok && <p className="text-sm text-emerald-700">Cambios guardados ✓</p>}
-      <SubmitButton className="w-full" pendingText="Guardando…">Guardar ajustes</SubmitButton>
+      {/* Botón fijo abajo (encima del menú): el resultado se ve sin bajar hasta el final */}
+      <div className="sticky bottom-24 z-10 space-y-2 rounded-2xl bg-cream/95 p-2 shadow-soft backdrop-blur md:bottom-4">
+        {state?.error && <p className="px-2 text-sm text-red-600">{state.error}</p>}
+        {state?.ok && <p className="px-2 text-sm font-semibold text-emerald-700">Cambios guardados ✓</p>}
+        <SubmitButton className="w-full" pendingText="Guardando…">Guardar ajustes</SubmitButton>
+      </div>
     </form>
   );
 }

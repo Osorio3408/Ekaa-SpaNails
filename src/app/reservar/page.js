@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { darkLogo, getSettings } from "@/lib/settings";
+import { darkLogo, getSettings, waLink } from "@/lib/settings";
+import { siteUrl } from "@/lib/site";
 import { MAX_SERVICES, appointmentItems, parseServiceIds } from "@/lib/booking";
 import BookingFlow from "./BookingFlow";
 
@@ -16,21 +17,27 @@ export default async function ReservarPage({ searchParams }) {
   const activeIds = new Set(services.map((x) => x.id));
 
   let reschedule = null;
-  let rescheduleBlocked = false;
+  let rescheduleBlocked = ""; // "", "hours", "count", "services" o "inactive"
+  let blockedToken = "";
   if (searchParams?.reagendar) {
     const a = await prisma.appointment.findUnique({ where: { token: String(searchParams.reagendar) } });
-    if (a && ["PENDING", "CONFIRMED"].includes(a.status)) {
-      // Términos, numeral 7: reprogramar desde el enlace solo con la anticipación mínima
+    if (a) blockedToken = a.token;
+    if (!a || !["PENDING", "CONFIRMED"].includes(a.status)) {
+      rescheduleBlocked = "inactive";
+    } else {
+      // Términos, numeral 7: reprogramar desde el enlace solo con la anticipación mínima y las veces permitidas.
+      // Si un servicio de la cita ya no se reserva en línea, no se descarta en silencio: se pide hacerlo por WhatsApp.
       const hoursLeft = (a.start.getTime() - Date.now()) / 3600000;
-      const ids = appointmentItems(a).map((i) => i.id).filter((id) => activeIds.has(id));
-      const underLimit = (a.rescheduleCount ?? 0) < (s.maxReschedules ?? 1);
-      if (hoursLeft >= s.cancelLimitHrs && ids.length && underLimit) {
-        reschedule = { token: a.token, serviceIds: ids, name: a.clientName, phone: a.phone };
-      } else {
-        rescheduleBlocked = true;
-      }
+      const allIds = appointmentItems(a).map((i) => i.id);
+      if (hoursLeft < s.cancelLimitHrs) rescheduleBlocked = "hours";
+      else if ((a.rescheduleCount ?? 0) >= (s.maxReschedules ?? 1)) rescheduleBlocked = "count";
+      else if (!allIds.length || allIds.some((id) => !activeIds.has(id))) rescheduleBlocked = "services";
+      else reschedule = { token: a.token, serviceIds: allIds, name: a.clientName, phone: a.phone };
     }
   }
+  const whatsappUrl = s.whatsapp
+    ? waLink(s.whatsapp, `Hola ${s.salonName}, quiero cambiar mi cita.${blockedToken ? ` Mi enlace: ${siteUrl()}/cita/${blockedToken}` : ""}`)
+    : "";
 
   // /reservar?servicio=3 (desde la página principal): ese servicio llega ya marcado
   const preselected = parseServiceIds(searchParams?.servicio).filter((id) => activeIds.has(id));
@@ -56,6 +63,11 @@ export default async function ReservarPage({ searchParams }) {
       maxServices={MAX_SERVICES}
       cancelLimitHrs={s.cancelLimitHrs}
       lateToleranceMin={s.lateToleranceMin}
+      whatsappUrl={whatsappUrl}
+      blockedToken={blockedToken}
+      depositAmount={s.depositAmount || 0}
+      hasPayInfo={!!s.payInfo}
+      noServicesWhatsapp={s.whatsapp ? waLink(s.whatsapp, `Hola ${s.salonName}, quiero agendar una cita.`) : ""}
     />
   );
 }
