@@ -25,8 +25,6 @@ en Vercel.
   **suma de las duraciones** configuradas en Servicios. Solo se muestran horas donde caben todos
   seguidos, según horario, descansos, bloqueos, festivos y demás citas. El día se elige en una fila
   de días o en un calendario del mes. `/reservar?servicio=<id>` abre con ese servicio marcado.
-- **Aceptación de términos:** casilla obligatoria de Términos y Política de datos, y casilla
-  opcional y separada para autorizar fotos. Cada cita guarda fecha, hora y versión aceptada.
   Los **adicionales** (servicios marcados como "extra") se muestran aparte y no se reservan solos.
   Los precios pueden mostrarse como "desde". Hay **código de descuento**, **cumpleaños** opcional
   y **lista de espera** cuando no hay la hora que quiere. `/reservar?ref=<código>` registra quién la refirió.
@@ -74,7 +72,15 @@ computador, el menú lateral muestra todas las secciones.
 - **Errores:** los errores del sitio se guardan en **Ajustes → Errores recientes**.
 - **Visitas:** Vercel Web Analytics (sin cookies).
 - **Choques de horario:** cada reserva bloquea el día en la base de datos mientras se guarda, así
-  dos clientas no pueden tomar la misma hora al mismo tiempo.
+  dos clientas no pueden tomar la misma hora al mismo tiempo. Reactivar una cita cancelada también
+  revisa que el horario siga libre.
+- **Límites contra abuso** (tabla `RateLimit`, por conexión): 6 reservas por hora, 15 intentos de
+  código de descuento, 10 cancelaciones, 10 fotos, 5 reseñas y 5 solicitudes de lista de espera.
+- **Cupones:** cada clienta usa un código una vez; si la cita se cancela o vence, el uso se libera.
+  Al reprogramar, la cita conserva el descuento y los cobros adicionales.
+- **Datos personales:** al borrar a una clienta también se borran sus archivos; solo se guardan
+  las 4 copias de seguridad más recientes; los errores se guardan sin celulares ni correos y se
+  borran a los 30 días.
 
 Las fotos que se suben se convierten a **WebP** (calidad 90, máx. 2000 px). Los SVG se guardan tal cual.
 
