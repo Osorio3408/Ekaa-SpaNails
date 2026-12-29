@@ -6,10 +6,11 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { createSession, destroySession, requireAdmin, revokeAllSessions } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { appointmentCharges, createAppointment, updateAppointment } from "@/lib/booking";
+import { appointmentCharges, changeStatus, createAppointment, updateAppointment } from "@/lib/booking";
 import { anonymizeClient, ensureProfile } from "@/lib/clients";
 import { normalizeCode } from "@/lib/coupons";
-import { hhmmToMin, isDateStr, todayStr } from "@/lib/time";
+import { normalizePhone } from "@/lib/settings";
+import { addDays, hhmmToMin, isDateStr, localParts, toDate, todayStr } from "@/lib/time";
 
 const refresh = () => revalidatePath("/", "layout");
 const str = (fd, k) => String(fd.get(k) ?? "").trim();
@@ -91,15 +92,16 @@ export async function changePassword(_prev, fd) {
 // ---------------------------------------------------------------------------
 // Citas
 // ---------------------------------------------------------------------------
+// Cambia el estado de una cita. Al reactivar revisa que el horario siga libre; al cancelar libera el cupón.
+// Devuelve { error } si no se pudo (por ejemplo, otra cita ya ocupa ese horario).
 export async function setStatus(fd) {
   await requireAdmin();
   const status = str(fd, "status");
-  if (!["PENDING", "CONFIRMED", "CANCELLED", "NOSHOW", "DONE"].includes(status)) return;
-  const data = { status };
-  if (status === "CONFIRMED") data.confirmedAt = new Date();
-  if (status === "CANCELLED") data.cancelReason = "Cancelada por el estudio";
-  await prisma.appointment.update({ where: { id: int(fd, "id") }, data });
+  if (!["PENDING", "CONFIRMED", "CANCELLED", "NOSHOW", "DONE"].includes(status)) return { error: "Estado inválido." };
+  const reason = str(fd, "reason").slice(0, 160);
+  const r = await changeStatus(int(fd, "id"), status, { reason: reason ? `Cancelada por el estudio: ${reason}` : "Cancelada por el estudio" });
   refresh();
+  return r.error ? { error: r.error } : { ok: true };
 }
 
 export async function markReminderSent(fd) {
@@ -415,25 +417,43 @@ export async function deleteBreak(fd) {
   refresh();
 }
 
-export async function addClosure(fd) {
+export async function addClosure(_prev, fd) {
   await requireAdmin();
   const startDate = str(fd, "startDate");
-  let endDate = str(fd, "endDate") || startDate;
-  if (!isDateStr(startDate) || !isDateStr(endDate)) return;
-  if (endDate < startDate) endDate = startDate;
+  const endDate = str(fd, "endDate") || startDate;
+  if (!isDateStr(startDate) || !isDateStr(endDate)) return { error: "Elige una fecha válida." };
+  if (endDate < startDate) return { error: "La fecha “hasta” no puede ser antes de la fecha “desde”." };
   const st = str(fd, "startTime");
   const et = str(fd, "endTime");
-  const partial = isHhmm(st) && isHhmm(et) && hhmmToMin(et) > hhmmToMin(st);
-  await prisma.closure.create({
-    data: {
-      startDate,
-      endDate,
-      startMin: partial ? hhmmToMin(st) : null,
-      endMin: partial ? hhmmToMin(et) : null,
-      reason: str(fd, "reason").slice(0, 80),
-    },
+  // Sin horas = día completo. Con horas: deben ir las dos y la final después de la inicial.
+  if ((st && !et) || (!st && et)) return { error: "Escribe la hora de inicio y la de fin, o deja ambas vacías para bloquear el día completo." };
+  if (st && et && (!isHhmm(st) || !isHhmm(et) || hhmmToMin(et) <= hhmmToMin(st))) {
+    return { error: "La hora de fin debe ser después de la hora de inicio." };
+  }
+  const partial = !!(st && et);
+  const startMin = partial ? hhmmToMin(st) : null;
+  const endMin = partial ? hhmmToMin(et) : null;
+  await prisma.closure.create({ data: { startDate, endDate, startMin, endMin, reason: str(fd, "reason").slice(0, 80) } });
+
+  // Citas activas que quedan dentro del bloqueo: se avisan para reprogramarlas
+  const appts = await prisma.appointment.findMany({
+    where: { status: { in: ["PENDING", "CONFIRMED"] }, start: { lt: toDate(addDays(endDate, 1), 0) }, end: { gt: toDate(startDate, 0) } },
+    orderBy: { start: "asc" },
+    select: { id: true, start: true, end: true, clientName: true, phone: true, token: true },
   });
+  const affected = appts
+    .filter((a) => {
+      if (!partial) return true;
+      const p = localParts(a.start);
+      const e = p.min + Math.round((a.end - a.start) / 60000);
+      return p.min < endMin && e > startMin;
+    })
+    .map((a) => {
+      const p = localParts(a.start);
+      return { id: a.id, name: a.clientName, phone: a.phone, token: a.token, date: p.dateStr, min: p.min };
+    });
   refresh();
+  return { ok: true, affected };
 }
 
 export async function deleteClosure(fd) {
@@ -537,7 +557,7 @@ export async function saveSettings(_prev, fd) {
   const data = {
     salonName: str(fd, "salonName").slice(0, 60) || "Mi salón",
     address: str(fd, "address").slice(0, 160),
-    whatsapp: str(fd, "whatsapp").replace(/\D/g, "").slice(0, 15),
+    whatsapp: normalizePhone(str(fd, "whatsapp")).slice(0, 15), // 3001234567 → 573001234567
     payInfo: str(fd, "payInfo").slice(0, 500),
     payQrImage: isUrl(str(fd, "payQrImage")) ? str(fd, "payQrImage").slice(0, 500) : "",
     primaryColor: str(fd, "primaryColor"),

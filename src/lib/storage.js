@@ -54,9 +54,35 @@ export async function signedUrl(path, expiresIn = 600) {
   return `${base}/storage/v1${j.signedURL}`;
 }
 
-// Convierte cualquier foto a WebP (calidad 90, máx. 2000 px, respeta la orientación del celular)
+// Borra archivos del bucket privado (comprobantes, fotos, copias). No falla si ya no existen.
+export async function removeObjects(paths, bucket = PRIVATE_BUCKET) {
+  const list = paths.filter(Boolean);
+  if (!list.length) return;
+  const { base, key } = config();
+  await fetch(`${base}/storage/v1/object/${bucket}`, {
+    method: "DELETE",
+    headers: { ...auth(key), "Content-Type": "application/json" },
+    body: JSON.stringify({ prefixes: list }),
+  }).catch(() => {});
+}
+
+// Lista los archivos de una carpeta del bucket privado (más nuevos primero)
+export async function listObjects(prefix, bucket = PRIVATE_BUCKET) {
+  const { base, key } = config();
+  const res = await fetch(`${base}/storage/v1/object/list/${bucket}`, {
+    method: "POST",
+    headers: { ...auth(key), "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix, limit: 100, sortBy: { column: "name", order: "desc" } }),
+  }).catch(() => null);
+  if (!res?.ok) return [];
+  const rows = await res.json().catch(() => []);
+  return Array.isArray(rows) ? rows.filter((r) => r.id).map((r) => `${prefix}/${r.name}`) : [];
+}
+
+// Convierte cualquier foto a WebP (calidad 90, máx. 2000 px, respeta la orientación del celular).
+// limitInputPixels: evita que una imagen pequeña en bytes pero gigante en píxeles agote la memoria.
 export async function toWebp(buffer, maxSide = 2000) {
-  return sharp(buffer, { failOn: "none" })
+  return sharp(buffer, { failOn: "none", limitInputPixels: 40_000_000 })
     .rotate()
     .resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true })
     .webp({ quality: 90, effort: 5, smartSubsample: true, alphaQuality: 100 })

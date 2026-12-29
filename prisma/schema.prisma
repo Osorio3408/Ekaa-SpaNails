@@ -186,7 +186,7 @@ model Appointment {
 
   @@index([start])
   @@index([phone])
-  @@index([status])
+  @@index([status, start])
 }
 
 // Ficha de cada clienta (se crea sola con su primera cita)
@@ -217,6 +217,8 @@ model WaitlistEntry {
   notes         String   @default("")
   status        String   @default("ESPERANDO") // ESPERANDO, CONTACTADA
   createdAt     DateTime @default(now())
+
+  @@index([phone, status])
 }
 
 model Faq {
@@ -265,4 +267,13 @@ model ErrorLog {
   path      String   @default("")
   detail    String   @default("")
   createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Límite de solicitudes por conexión en las páginas públicas (evita reservas o mensajes masivos)
+model RateLimit {
+  key         String   @id // "reserva:<ip>", "cupon:<ip>"…
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
 }

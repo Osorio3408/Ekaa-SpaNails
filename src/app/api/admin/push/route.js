@@ -10,7 +10,10 @@ export async function POST(req) {
   const endpoint = sub?.endpoint;
   const p256dh = sub?.keys?.p256dh;
   const auth = sub?.keys?.auth;
-  if (!endpoint || !p256dh || !auth || !/^https:\/\//.test(endpoint)) return NextResponse.json({ error: "Suscripción inválida" }, { status: 400 });
+  const ok = (v, max) => typeof v === "string" && v.length > 0 && v.length <= max;
+  if (!ok(endpoint, 1000) || !ok(p256dh, 200) || !ok(auth, 100) || !/^https:\/\//.test(endpoint)) {
+    return NextResponse.json({ error: "Suscripción inválida" }, { status: 400 });
+  }
   await prisma.pushSubscription.upsert({ where: { endpoint }, update: { p256dh, auth }, create: { endpoint, p256dh, auth } });
   if (sub.test) await notifyAdmin({ title: "Avisos activados ✓", body: "Te avisaremos aquí de citas nuevas, cancelaciones, comprobantes y reseñas.", url: "/admin" });
   return NextResponse.json({ ok: true });

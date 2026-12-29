@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { formatDateLong, formatTime, localParts } from "@/lib/time";
 import { notifyAdmin } from "@/lib/notify";
+import { changeStatus } from "@/lib/booking";
+import { allow, tooMany } from "@/lib/ratelimit";
 
 export async function POST(req) {
-  const { token } = await req.json().catch(() => ({}));
+  if (!(await allow("cancelar", 10, 60))) return tooMany();
+  const body = (await req.json().catch(() => null)) ?? {};
+  const token = typeof body.token === "string" ? body.token : "";
   if (!token) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
-  const appt = await prisma.appointment.findUnique({ where: { token: String(token) } });
+  const appt = await prisma.appointment.findUnique({ where: { token } });
   if (!appt || !["PENDING", "CONFIRMED"].includes(appt.status)) {
     return NextResponse.json({ error: "No se puede cancelar esta cita." }, { status: 400 });
   }
@@ -18,7 +22,9 @@ export async function POST(req) {
       { status: 400 }
     );
   }
-  await prisma.appointment.update({ where: { id: appt.id }, data: { status: "CANCELLED", cancelReason: "Cancelada por la clienta" } });
+  const reason = typeof body.reason === "string" && body.reason.trim() ? `Cancelada por la clienta: ${body.reason.trim().slice(0, 120)}` : "Cancelada por la clienta";
+  const r = await changeStatus(appt.id, "CANCELLED", { reason });
+  if (r.error) return NextResponse.json({ error: r.error }, { status: 400 });
 
   // Aviso a la administradora, con las clientas en lista de espera para ese día
   const p = localParts(appt.start);

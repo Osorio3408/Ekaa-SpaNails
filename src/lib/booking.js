@@ -1,15 +1,16 @@
 import { randomBytes } from "crypto";
 import { prisma } from "./db";
 import { conflictAt, loadContext, slotsForSelection, withoutAppointment } from "./availability";
-import { isDateStr, toDate, todayStr, addDays } from "./time";
+import { isDateStr, localParts, toDate, todayStr, addDays } from "./time";
 import { normalizePhone } from "./settings";
 import { TERMS_VERSION } from "./legal";
-import { evaluateCoupon, normalizeCode } from "./coupons";
+import { evaluateCoupon, normalizeCode, reclaimCoupon, releaseCoupon } from "./coupons";
 import { ensureProfile } from "./clients";
 
 export const MAX_SERVICES = 5;
 
-class SlotTaken extends Error {}
+export class SlotTaken extends Error {}
+class BookingRule extends Error {}
 
 // Convierte "1,2" / [1, "2"] / 3 en una lista de ids únicos y válidos (máximo MAX_SERVICES).
 export function parseServiceIds(raw) {
@@ -140,20 +141,15 @@ export async function createAppointment({
       ctx = withoutAppointment(ctx, old.id);
     }
 
-    // Evita que una sola persona llene la agenda con citas sin confirmar
-    if (st.maxPendingPerPhone > 0) {
-      const pending = await prisma.appointment.count({
-        where: { phone, status: "PENDING", start: { gte: new Date() }, ...(old ? { id: { not: old.id } } : {}) },
-      });
-      if (pending >= st.maxPendingPerPhone) {
-        return { error: `Ya tienes ${pending} cita(s) sin confirmar. Envía el comprobante del abono o escríbenos por WhatsApp antes de reservar otra.` };
-      }
-    }
+    // (El límite de citas sin confirmar por celular se revisa dentro de la transacción, con la agenda bloqueada)
 
     // La cita completa (con la suma de todos los servicios y sus reglas) debe caber en la agenda
     if (!slotsForSelection(ctx, date, sel).includes(min)) {
       const c = conflictAt(ctx, date, min, sel.durationMin, sel.services);
-      return { error: c ? `Ese horario no está disponible. ${c.message} Elige otra hora.` : "Ese horario ya no está disponible. Elige otro." };
+      return {
+        error: c ? `Ese horario no está disponible. ${c.message} Elige otra hora.` : "Ese horario ya no está disponible. Elige otro.",
+        code: "SLOT_TAKEN",
+      };
     }
   } else {
     // Panel: cruzar otra cita nunca se permite; atender fuera del horario, en un descanso o en un bloqueo solo con confirmación.
@@ -162,10 +158,12 @@ export async function createAppointment({
     if (c && !force) return { error: c.message, needsForce: true };
   }
 
-  // Cupón (solo en línea)
+  // Cupón (solo en línea). Al reprogramar, la cita conserva el cupón y el descuento que ya tenía.
   let coupon = null;
   let discount = 0;
-  if (!admin && normalizeCode(couponCode)) {
+  if (old) {
+    discount = Math.min(old.discount || 0, sel.price);
+  } else if (!admin && normalizeCode(couponCode)) {
     const r = await evaluateCoupon({ code: couponCode, total: sel.price, phone });
     if (r.error) return { error: `Código de descuento: ${r.error}` };
     coupon = r.coupon;
@@ -182,13 +180,30 @@ export async function createAppointment({
   const start = toDate(date, min);
   const end = toDate(date, min + sel.durationMin);
   const token = randomBytes(12).toString("hex");
+  // Al reprogramar, los cobros adicionales pasan a la nueva cita
+  const charges = old ? appointmentCharges(old) : [];
+  const price = Math.max(0, Math.max(0, sel.price - discount) + charges.reduce((t, c) => t + c.amount, 0));
 
   let appt;
   try {
     appt = await prisma.$transaction(async (tx) => {
       await lockAndCheck(tx, date, start, end, ctx.buffer, old?.id);
+      // Evita que una sola persona llene la agenda con citas sin confirmar (con la agenda bloqueada, sin carreras)
+      if (!admin && st.maxPendingPerPhone > 0) {
+        const pending = await tx.appointment.count({
+          where: { phone, status: "PENDING", start: { gte: new Date() }, ...(old ? { id: { not: old.id } } : {}) },
+        });
+        if (pending >= st.maxPendingPerPhone) {
+          throw new BookingRule(`Ya tienes ${pending} cita(s) sin confirmar. Envía el comprobante del abono o escríbenos por WhatsApp antes de reservar otra.`);
+        }
+      }
       if (old) {
-        await tx.appointment.update({ where: { id: old.id }, data: { status: "CANCELLED", cancelReason: "Reprogramada por la clienta" } });
+        // Solo si sigue activa: dos solicitudes al mismo tiempo con el mismo enlace no crean dos citas
+        const moved = await tx.appointment.updateMany({
+          where: { id: old.id, status: { in: ["PENDING", "CONFIRMED"] } },
+          data: { status: "CANCELLED", cancelReason: "Reprogramada por la clienta" },
+        });
+        if (!moved.count) throw new BookingRule("Esta cita ya se reprogramó o se canceló.");
       }
       if (coupon) {
         const used = await tx.coupon.updateMany({
@@ -202,9 +217,10 @@ export async function createAppointment({
           token,
           serviceId: sel.services[0].id,
           serviceName: sel.name.slice(0, 300),
-          price: Math.max(0, sel.price - discount),
+          price,
           discount,
-          couponCode: coupon?.code || "",
+          couponCode: coupon?.code || old?.couponCode || "",
+          charges,
           items: sel.items,
           start,
           end,
@@ -226,13 +242,46 @@ export async function createAppointment({
       });
     });
   } catch (e) {
-    if (e instanceof SlotTaken) return { error: "Alguien acaba de tomar ese horario. Elige otra hora." };
+    if (e instanceof SlotTaken) return { error: "Alguien acaba de tomar ese horario. Elige otra hora.", code: "SLOT_TAKEN" };
+    if (e instanceof BookingRule) return { error: e.message };
     if (e?.message?.includes("código de descuento")) return { error: e.message };
     throw e;
   }
 
   await ensureProfile(phone, validBirthday(birthday) ? { birthday } : {}).catch(() => {});
   return { appointment: appt, rescheduled: !!old };
+}
+
+const ACTIVE = ["PENDING", "CONFIRMED"];
+
+// Cambia el estado de una cita aplicando las reglas:
+// - De activa a cancelada: libera el uso del cupón.
+// - De cancelada/no asistió/realizada a activa: revisa que el horario siga libre (con la agenda bloqueada)
+//   y vuelve a contar el cupón si lo había liberado.
+export async function changeStatus(id, status, { reason = "" } = {}) {
+  const a = await prisma.appointment.findUnique({ where: { id } });
+  if (!a) return { error: "La cita no existe." };
+  if (a.status === status) return { appointment: a };
+  const data = { status };
+  if (status === "CONFIRMED") data.confirmedAt = new Date();
+  if (status === "CANCELLED") data.cancelReason = String(reason || "Cancelada por el estudio").slice(0, 200);
+  const wasActive = ACTIVE.includes(a.status);
+  const willBeActive = ACTIVE.includes(status);
+  try {
+    const appointment = await prisma.$transaction(async (tx) => {
+      if (!wasActive && willBeActive) {
+        const st = await tx.setting.findUnique({ where: { id: 1 }, select: { bufferMin: true } });
+        await lockAndCheck(tx, localParts(a.start).dateStr, a.start, a.end, Math.max(0, st?.bufferMin || 0), a.id);
+        if (a.status === "CANCELLED") await reclaimCoupon(tx, a);
+      }
+      if (wasActive && status === "CANCELLED") await releaseCoupon(tx, a);
+      return tx.appointment.update({ where: { id }, data });
+    });
+    return { appointment };
+  } catch (e) {
+    if (e instanceof SlotTaken) return { error: "Ese horario ya lo tiene otra cita. Edita la hora antes de reactivarla." };
+    throw e;
+  }
 }
 
 // Editar una cita desde el panel: servicios, fecha, hora y datos de la clienta.

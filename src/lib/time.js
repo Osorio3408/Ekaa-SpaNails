@@ -24,7 +24,12 @@ export function addDays(dateStr, n) {
 
 export const weekdayOf = (dateStr) => new Date(dateStr + "T12:00:00Z").getUTCDay();
 
-export const isDateStr = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + "T12:00:00Z"));
+// Fecha real "AAAA-MM-DD" (rechaza fechas imposibles como 2025-02-31, que JS convertiría en otro día)
+export const isDateStr = (s) => {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T12:00:00Z");
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+};
 
 export function hhmmToMin(s) {
   const [h, m] = String(s).split(":").map(Number);

@@ -27,7 +27,8 @@ async function sendPush({ title, body, url }) {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600 });
       } catch (e) {
         // 404/410: el celular ya no acepta avisos (desinstaló la app o revocó el permiso)
-        if (e?.statusCode === 404 || e?.statusCode === 410) await prisma.pushSubscription.delete({ where: { id: s.id } }).catch(() => {});
+        // 400/403: la suscripción es inválida o de otras claves; también se borra
+        if ([400, 403, 404, 410].includes(e?.statusCode)) await prisma.pushSubscription.delete({ where: { id: s.id } }).catch(() => {});
       }
     })
   );
@@ -50,8 +51,9 @@ async function sendEmail({ title, body, url }) {
   });
 }
 
-export async function notifyAdmin({ title, body, url = "/admin" }) {
-  const timeout = new Promise((r) => setTimeout(r, 5000));
+// `maxWaitMs`: tiempo máximo que se espera el aviso antes de responder (en Vercel la función tiene 10 s)
+export async function notifyAdmin({ title, body, url = "/admin" }, { maxWaitMs = 3000 } = {}) {
+  const timeout = new Promise((r) => setTimeout(r, maxWaitMs));
   try {
     await Promise.race([Promise.allSettled([sendPush({ title, body, url }), sendEmail({ title, body, url })]), timeout]);
   } catch (e) {
@@ -59,8 +61,29 @@ export async function notifyAdmin({ title, body, url = "/admin" }) {
   }
 }
 
+// Quita datos personales de un texto de error: celulares, correos y códigos de enlaces de cita.
+export function redact(text) {
+  return String(text || "")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[correo]")
+    .replace(/\/(cita|resena)\/[\w-]{8,}/g, "/$1/[enlace]")
+    .replace(/\b[0-9a-f]{20,}\b/gi, "[codigo]")
+    .replace(/\+?\d[\d\s-]{8,}\d/g, "[numero]");
+}
+
+// Guarda el error para revisarlo en Ajustes. Solo el mensaje y las líneas del código
+// (no los valores de la consulta, que pueden traer nombres o celulares).
 export async function logError(message, err, path = "") {
+  const msg = err?.code ? `${err.code}: ${String(err.message || "").split("\n").pop()}` : String(err?.message || err || "");
+  const frames = String(err?.stack || "")
+    .split("\n")
+    .filter((l) => l.trim().startsWith("at "))
+    .slice(0, 12)
+    .join("\n");
   await prisma.errorLog.create({
-    data: { message: String(message).slice(0, 300), path: String(path).slice(0, 300), detail: String(err?.stack || err || "").slice(0, 3000) },
+    data: {
+      message: redact(String(message)).slice(0, 300),
+      path: redact(String(path)).slice(0, 300),
+      detail: redact(`${msg}\n${frames}`).slice(0, 3000),
+    },
   });
 }

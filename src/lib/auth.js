@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { prisma } from "./db";
 import { sessionSecret } from "./session-secret";
 
@@ -47,6 +48,12 @@ export async function isAdmin() {
 
 export async function requireAdmin() {
   if (!(await isAdmin())) throw new Error("No autorizado");
+}
+
+// Para cada página del panel: al navegar dentro del panel, Next.js no vuelve a ejecutar el diseño
+// general, así que cada página revisa la sesión (incluida "Cerrar sesión en todos los dispositivos").
+export async function guardPage() {
+  if (!(await isAdmin())) redirect("/admin/login");
 }
 
 // Cierra todas las sesiones abiertas (otros celulares o computadores)

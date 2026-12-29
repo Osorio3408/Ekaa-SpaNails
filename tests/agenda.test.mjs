@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { conflictAt, slotsForDate, slotsForSelection, withoutAppointment, workMinutes, dayStatus } from "../src/lib/availability.js";
 import { holidayMap } from "../src/lib/holidays.js";
-import { toDate, weekdayOf } from "../src/lib/time.js";
+import { isDateStr, toDate, weekdayOf } from "../src/lib/time.js";
 
 const MON = "2027-03-01"; // lunes
 const HOLIDAY = "2027-07-20"; // martes, Día de la Independencia
@@ -22,6 +22,16 @@ function ctx({ appts = [], breaks = [], closures = [], buffer = 0, openHolidays 
   };
 }
 const appt = (id, date, from, to, serviceId = 1) => ({ id, start: toDate(date, from), end: toDate(date, to), items: [{ id: serviceId }], serviceId });
+
+test("solo se aceptan fechas reales", () => {
+  assert.equal(isDateStr("2027-03-01"), true);
+  assert.equal(isDateStr("2028-02-29"), true); // bisiesto
+  assert.equal(isDateStr("2027-02-29"), false);
+  assert.equal(isDateStr("2025-02-31"), false);
+  assert.equal(isDateStr("2027-13-01"), false);
+  assert.equal(isDateStr("2027-3-1"), false);
+  assert.equal(isDateStr(null), false);
+});
 
 test("las fechas de prueba son las esperadas", () => {
   assert.equal(weekdayOf(MON), 1);

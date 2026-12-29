@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { holidayMap } from "./holidays";
+import { releaseCoupon } from "./coupons";
 import { addDays, hhmmToMin, localParts, toDate, weekdayOf } from "./time";
 
 const ACTIVE = ["PENDING", "CONFIRMED"];
@@ -10,11 +11,22 @@ export async function expirePending(settings) {
   if (!settings?.autoExpirePending) return 0;
   if (!(settings.payInfo || settings.depositAmount > 0)) return 0;
   const cutoff = new Date(Date.now() - (settings.proofHours || 6) * 3600000);
-  const r = await prisma.appointment.updateMany({
-    where: { status: "PENDING", depositReceived: false, termsAcceptedAt: { not: null }, createdAt: { lt: cutoff } },
-    data: { status: "CANCELLED", cancelReason: "Vencida: no llegó el comprobante del abono a tiempo." },
-  });
-  return r.count;
+  const where = { status: "PENDING", depositReceived: false, termsAcceptedAt: { not: null }, createdAt: { lt: cutoff } };
+  const due = await prisma.appointment.findMany({ where, select: { id: true, couponCode: true } });
+  if (!due.length) return 0;
+  let n = 0;
+  for (const a of due) {
+    // Una por una: si justo la confirmaron, no se cancela ni se libera su cupón
+    const r = await prisma.appointment.updateMany({
+      where: { ...where, id: a.id },
+      data: { status: "CANCELLED", cancelReason: "Vencida: no llegó el comprobante del abono a tiempo." },
+    });
+    if (r.count) {
+      n++;
+      await releaseCoupon(prisma, a).catch(() => {}); // el cupón vuelve a quedar disponible
+    }
+  }
+  return n;
 }
 
 export async function loadContext(fromStr, toStr) {
