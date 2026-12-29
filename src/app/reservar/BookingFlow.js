@@ -12,7 +12,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import DayPicker from "./DayPicker";
 
-const STEPS = ["Servicio", "Día y hora", "Tus datos"];
+const STEPS = ["Servicios", "Día y hora", "Tus datos"];
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function Thumb({ image, size = "h-20 w-20" }) {
+  return image ? (
+    <img src={image} alt="" className={`${size} shrink-0 rounded-2xl object-cover`} />
+  ) : (
+    <span className={`flex ${size} shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary/60`}>
+      <Sparkles className="h-5 w-5" />
+    </span>
+  );
+}
 
 export default function BookingFlow({
   services,
@@ -20,12 +31,15 @@ export default function BookingFlow({
   logoImage,
   reschedule,
   rescheduleBlocked,
+  preselected = [],
+  maxServices = 5,
   cancelLimitHrs = 12,
   lateToleranceMin = 10,
 }) {
   const router = useRouter();
-  const [step, setStep] = useState(reschedule?.serviceId ? 2 : 1);
-  const [service, setService] = useState(services.find((s) => s.id === reschedule?.serviceId) || null);
+  const lockedServices = !!reschedule?.serviceIds?.length; // al reprogramar se mantienen los mismos servicios
+  const [step, setStep] = useState(lockedServices ? 2 : 1);
+  const [selectedIds, setSelectedIds] = useState(reschedule?.serviceIds || preselected);
   const [days, setDays] = useState(null);
   const [date, setDate] = useState(null);
   const [min, setMin] = useState(null);
@@ -38,16 +52,40 @@ export default function BookingFlow({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Servicios elegidos (en el orden en que se marcaron) y totales
+  const selected = useMemo(
+    () => selectedIds.map((id) => services.find((s) => s.id === id)).filter(Boolean),
+    [selectedIds, services]
+  );
+  const totalMin = selected.reduce((t, s) => t + s.durationMin, 0);
+  const totalPrice = selected.reduce((t, s) => t + s.price, 0);
+  const idsKey = selected.map((s) => s.id).join(",");
+
+  function toggle(id) {
+    setError("");
+    setSelectedIds((cur) => {
+      if (cur.includes(id)) return cur.filter((x) => x !== id);
+      if (cur.length >= maxServices) {
+        setError(`Puedes elegir hasta ${maxServices} servicios por cita.`);
+        return cur;
+      }
+      return [...cur, id];
+    });
+  }
+
+  // Disponibilidad con la duración total de los servicios elegidos
   useEffect(() => {
-    if (!service) return;
+    if (step !== 2 || !idsKey) return;
     setDays(null);
     setDate(null);
     setMin(null);
-    fetch(`/api/availability?serviceId=${service.id}`)
+    const q = new URLSearchParams({ serviceIds: idsKey });
+    if (reschedule?.token) q.set("reagendar", reschedule.token);
+    fetch(`/api/availability?${q}`)
       .then((r) => r.json())
       .then((d) => setDays(d.days || {}))
       .catch(() => setDays({}));
-  }, [service]);
+  }, [step, idsKey, reschedule?.token]);
 
   // Al cambiar de paso, vuelve arriba (en celular el paso anterior queda abajo)
   useEffect(() => {
@@ -64,7 +102,7 @@ export default function BookingFlow({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        serviceId: service.id,
+        serviceIds: selected.map((s) => s.id),
         date,
         min,
         name,
@@ -86,10 +124,11 @@ export default function BookingFlow({
     router.push(`/cita/${data.token}?nueva=1`);
   }
 
-  const canGoBack = step > 1 && !(reschedule?.serviceId && step === 2);
+  const canGoBack = step > 1 && !(lockedServices && step === 2);
+  const summary = `${plural(selected.length, "servicio", "servicios")} · ${formatDuration(totalMin)} · ${formatMoney(totalPrice)}`;
 
   return (
-    <main className="mx-auto max-w-md px-5 pb-32 pt-5 md:max-w-xl md:pb-16 md:pt-10">
+    <main className="mx-auto max-w-md px-5 pb-36 pt-5 md:max-w-xl md:pb-16 md:pt-10">
       {/* Encabezado: volver + logo */}
       <header className="mb-5 flex items-center justify-between">
         {canGoBack ? (
@@ -144,58 +183,82 @@ export default function BookingFlow({
         </p>
       )}
 
-      {/* PASO 1: servicio */}
+      {/* PASO 1: uno o varios servicios */}
       {step === 1 && (
         <section>
           <h1 className="font-serif text-3xl leading-tight">¿Qué te hacemos hoy?</h1>
-          <p className="mt-1 text-sm text-ink/60">Elige el servicio que quieres reservar.</p>
+          <p className="mt-1 text-sm text-ink/60">Elige uno o varios servicios. Los hacemos uno tras otro en la misma cita.</p>
           {services.length === 0 && <p className="card mt-5 text-center text-ink/60">Pronto publicaremos nuestros servicios.</p>}
-          <div className="mt-5 space-y-3">
-            {services.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => {
-                  setService(s);
-                  setStep(2);
-                }}
-                className="card group flex w-full items-center gap-4 !p-3 text-left transition hover:ring-primary/30 active:scale-[0.99]"
-              >
-                {s.image ? (
-                  <img src={s.image} alt="" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
-                ) : (
-                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary/60">
-                    <Sparkles className="h-6 w-6" />
-                  </span>
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold leading-snug">{s.name}</span>
-                  {s.description && <span className="mt-0.5 line-clamp-2 block text-sm text-ink/60">{s.description}</span>}
-                  <span className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 text-xs text-ink/50">
-                      <Clock className="h-3.5 w-3.5" /> {formatDuration(s.durationMin)}
+          <div className="mt-5 space-y-3" role="group" aria-label="Servicios">
+            {services.map((s) => {
+              const on = selectedIds.includes(s.id);
+              const order = selectedIds.indexOf(s.id) + 1;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggle(s.id)}
+                  className={`card group flex w-full items-center gap-4 !p-3 text-left transition active:scale-[0.99] ${
+                    on ? "!ring-2 !ring-primary" : "hover:ring-primary/30"
+                  }`}
+                >
+                  <Thumb image={s.image} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">{s.name}</span>
+                    {s.description && <span className="mt-0.5 line-clamp-2 block text-sm text-ink/60">{s.description}</span>}
+                    <span className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1 text-xs text-ink/50">
+                        <Clock className="h-3.5 w-3.5" /> {formatDuration(s.durationMin)}
+                      </span>
+                      <span className="font-semibold text-primary">{formatMoney(s.price)}</span>
                     </span>
-                    <span className="font-semibold text-primary">{formatMoney(s.price)}</span>
                   </span>
-                </span>
-              </button>
-            ))}
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+                      on ? "bg-primary text-white" : "ring-2 ring-primary/25"
+                    }`}
+                  >
+                    {on ? (selectedIds.length > 1 ? order : <Check className="h-4 w-4" strokeWidth={3} />) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+
+          {/* Resumen y Continuar: fijo abajo en celular */}
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-primary/10 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.15)] backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
+            <div className="mx-auto max-w-md md:max-w-none">
+              <p className="mb-2 text-center text-xs font-medium text-ink/60" aria-live="polite">
+                {selected.length ? summary : "Elige al menos un servicio"}
+              </p>
+              <Button size="lg" className="w-full" disabled={!selected.length} onClick={() => setStep(2)}>
+                Continuar
+              </Button>
+            </div>
           </div>
         </section>
       )}
 
       {/* PASO 2: día y hora */}
-      {step === 2 && service && (
+      {step === 2 && selected.length > 0 && (
         <section>
           <h1 className="font-serif text-3xl leading-tight">Elige día y hora</h1>
           <button
             type="button"
-            onClick={() => !reschedule?.serviceId && setStep(1)}
-            className="mt-2 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-primary/15"
+            onClick={() => !lockedServices && setStep(1)}
+            className="mt-2 flex w-full items-start justify-between gap-3 rounded-2xl bg-white px-4 py-2.5 text-left text-sm ring-1 ring-primary/15"
           >
-            <span className="font-semibold">{service.name}</span>
-            <span className="text-ink/50">· {formatDuration(service.durationMin)}</span>
-            {!reschedule?.serviceId && <span className="text-xs font-semibold text-primary">Cambiar</span>}
+            <span className="min-w-0">
+              <span className="block font-semibold">{selected.map((s) => s.name).join(" + ")}</span>
+              <span className="text-ink/60">
+                Duración total: <span className="font-semibold text-ink/80">{formatDuration(totalMin)}</span>
+              </span>
+            </span>
+            {!lockedServices && <span className="shrink-0 pt-0.5 text-xs font-semibold text-primary">Cambiar</span>}
           </button>
 
           {days === null && (
@@ -216,8 +279,19 @@ export default function BookingFlow({
           {days && dayKeys.length === 0 && (
             <div className="card mt-6 text-center">
               <CalendarCheck className="mx-auto h-8 w-8 text-primary/50" />
-              <p className="mt-2 text-ink/70">No hay horarios disponibles por ahora para este servicio.</p>
-              <p className="mt-1 text-sm text-ink/50">Escríbenos por WhatsApp y te ayudamos a encontrar un espacio.</p>
+              <p className="mt-2 text-ink/70">
+                No encontramos un espacio de {formatDuration(totalMin)} seguidos en los próximos días.
+              </p>
+              <p className="mt-1 text-sm text-ink/50">
+                {selected.length > 1
+                  ? "Prueba con menos servicios o resérvalos en citas separadas. También puedes escribirnos por WhatsApp."
+                  : "Escríbenos por WhatsApp y te ayudamos a encontrar un espacio."}
+              </p>
+              {selected.length > 1 && !lockedServices && (
+                <Button variant="outline" className="mt-4" onClick={() => setStep(1)}>
+                  Cambiar servicios
+                </Button>
+              )}
             </div>
           )}
 
@@ -251,6 +325,12 @@ export default function BookingFlow({
                       </button>
                     ))}
                   </div>
+                  {min !== null && (
+                    <p className="mt-3 text-center text-sm text-ink/60">
+                      Tu cita sería de <span className="font-semibold text-ink/80">{formatTime(min)}</span> a{" "}
+                      <span className="font-semibold text-ink/80">{formatTime(min + totalMin)}</span>
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="mt-5 text-center text-sm text-ink/50">Elige un día para ver las horas disponibles.</p>
@@ -258,11 +338,11 @@ export default function BookingFlow({
               {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
               {/* Continuar: fijo abajo en celular, normal en computador */}
-              <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-cream via-cream/95 to-transparent px-5 pb-5 pt-6 md:static md:mt-6 md:bg-none md:p-0">
+              <div className="fixed inset-x-0 bottom-0 z-30 border-t border-primary/10 bg-cream/95 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.15)] backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
                 <div className="mx-auto max-w-md md:max-w-none">
                   {min !== null && (
                     <p className="mb-2 text-center text-xs font-medium text-ink/60 md:hidden">
-                      {formatDateLong(date)} · {formatTime(min)}
+                      {formatDateLong(date)} · {formatTime(min)} – {formatTime(min + totalMin)}
                     </p>
                   )}
                   <Button size="lg" className="w-full" disabled={min === null} onClick={() => setStep(3)}>
@@ -276,24 +356,31 @@ export default function BookingFlow({
       )}
 
       {/* PASO 3: datos y confirmación */}
-      {step === 3 && service && date !== null && min !== null && (
+      {step === 3 && selected.length > 0 && date !== null && min !== null && (
         <form onSubmit={submit} className="space-y-5">
           <h1 className="font-serif text-3xl leading-tight">Tus datos</h1>
 
-          <div className="card flex items-center gap-4 !p-4">
-            {service.image ? (
-              <img src={service.image} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />
-            ) : (
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary/60">
-                <Sparkles className="h-5 w-5" />
-              </span>
-            )}
-            <div className="min-w-0 text-sm">
-              <p className="font-semibold">{service.name}</p>
-              <p className="text-ink/70">{formatDateLong(date)}</p>
-              <p className="font-semibold text-primary">
-                {formatTime(min)} · <span className="font-normal text-ink/60">{formatDuration(service.durationMin)} · {formatMoney(service.price)}</span>
-              </p>
+          {/* Resumen de la cita */}
+          <div className="card !p-4">
+            <p className="text-sm font-semibold">{formatDateLong(date)}</p>
+            <p className="text-sm font-semibold text-primary">
+              {formatTime(min)} – {formatTime(min + totalMin)}
+            </p>
+            <ul className="mt-3 space-y-2 border-t border-primary/10 pt-3">
+              {selected.map((s) => (
+                <li key={s.id} className="flex items-center gap-3 text-sm">
+                  <Thumb image={s.image} size="h-11 w-11" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{s.name}</span>
+                    <span className="text-xs text-ink/50">{formatDuration(s.durationMin)}</span>
+                  </span>
+                  <span className="shrink-0 text-ink/70">{formatMoney(s.price)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex items-center justify-between border-t border-primary/10 pt-3 text-sm">
+              <span className="text-ink/60">Total · {formatDuration(totalMin)}</span>
+              <span className="text-base font-semibold text-primary">{formatMoney(totalPrice)}</span>
             </div>
           </div>
 

@@ -117,8 +117,11 @@ model Appointment {
   token       String   @unique
   serviceId   Int?
   service     Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  serviceName String
-  price       Int      @default(0)
+  serviceName String // nombres unidos con " + " cuando son varios servicios
+  price       Int      @default(0) // total de todos los servicios
+  // Detalle de cada servicio al momento de reservar: [{ id, name, price, durationMin }]
+  // (copia fija para que el historial no cambie si luego se editan precios o duraciones)
+  items       Json     @default("[]")
   start       DateTime
   end         DateTime
   clientName  String

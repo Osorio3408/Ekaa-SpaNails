@@ -133,7 +133,7 @@ export default async function Home() {
         {services.length === 0 && <p className="text-center text-ink/60">Pronto publicaremos nuestros servicios.</p>}
         <div className="space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-4">
           {services.map((sv) => (
-            <Link key={sv.id} href="/reservar" className="card group flex gap-4 !p-3 transition active:scale-[0.99] md:flex-col md:gap-0 md:!p-0 md:overflow-hidden md:hover:-translate-y-1 md:hover:shadow-xl">
+            <Link key={sv.id} href={`/reservar?servicio=${sv.id}`} className="card group flex gap-4 !p-3 transition active:scale-[0.99] md:flex-col md:gap-0 md:!p-0 md:overflow-hidden md:hover:-translate-y-1 md:hover:shadow-xl">
               {sv.image ? (
                 <img src={sv.image} alt={sv.name} loading="lazy" className="h-24 w-24 shrink-0 rounded-2xl object-cover md:aspect-[4/3] md:h-auto md:w-full md:rounded-none md:transition md:duration-500 md:group-hover:scale-105" />
               ) : (

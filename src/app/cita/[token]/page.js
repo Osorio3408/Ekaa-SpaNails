@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CalendarPlus, Check, Clock, MapPin, MessageCircle, Pencil, User, Wallet } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { darkLogo, getSettings, waLink } from "@/lib/settings";
+import { appointmentItems } from "@/lib/booking";
 import { formatDateLong, formatDuration, formatMoney, formatTime, localParts } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import CancelButton from "./CancelButton";
@@ -41,6 +42,7 @@ export default async function CitaPage({ params, searchParams }) {
   const active = ["PENDING", "CONFIRMED"].includes(a.status) && a.start > new Date();
   const [label, cls] = STATUS[a.status] || STATUS.PENDING;
   const isNew = !!searchParams?.nueva;
+  const items = appointmentItems(a);
 
   const msg = `Hola ${s.salonName}, soy ${a.clientName}. ${isNew ? "Agendé" : "Tengo"} una cita de ${a.serviceName} el ${formatDateLong(
     dateStr
@@ -70,7 +72,19 @@ export default async function CitaPage({ params, searchParams }) {
       <section className="card overflow-hidden !p-0">
         <div className="bg-primary/10 px-5 py-4">
           <span className={`chip ${cls}`}>{label}</span>
-          <h2 className="mt-2 font-serif text-2xl leading-tight">{a.serviceName}</h2>
+          <h2 className="mt-2 font-serif text-2xl leading-tight">{items.length > 1 ? `${items.length} servicios` : a.serviceName}</h2>
+          {items.length > 1 && (
+            <ul className="mt-2 space-y-1 text-sm">
+              {items.map((it, i) => (
+                <li key={`${it.id}-${i}`} className="flex justify-between gap-3">
+                  <span className="text-ink/80">{it.name}</span>
+                  <span className="shrink-0 text-ink/60">
+                    {formatDuration(it.durationMin)} · {formatMoney(it.price)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <ul className="space-y-3 px-5 py-4 text-sm">
           <li className="flex items-start gap-3">
@@ -84,7 +98,10 @@ export default async function CitaPage({ params, searchParams }) {
           </li>
           <li className="flex items-start gap-3">
             <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <span>{formatMoney(a.price)}</span>
+            <span>
+              {formatMoney(a.price)}
+              {items.length > 1 && <span className="text-ink/60"> en total</span>}
+            </span>
           </li>
           <li className="flex items-start gap-3">
             <User className="mt-0.5 h-4 w-4 shrink-0 text-primary" />

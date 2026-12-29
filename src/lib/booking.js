@@ -5,10 +5,47 @@ import { isDateStr, toDate, todayStr, addDays } from "./time";
 import { normalizePhone } from "./settings";
 import { TERMS_VERSION } from "./legal";
 
+export const MAX_SERVICES = 5;
+
+// Convierte "1,2" / [1, "2"] / 3 en una lista de ids únicos y válidos (máximo MAX_SERVICES).
+export function parseServiceIds(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw ?? "").split(",");
+  const ids = [];
+  for (const x of list) {
+    const n = Number(x);
+    if (Number.isInteger(n) && n > 0 && !ids.includes(n)) ids.push(n);
+  }
+  return ids.slice(0, MAX_SERVICES);
+}
+
+// Busca los servicios en el orden elegido y calcula duración y precio totales.
+// Los servicios se hacen uno tras otro, así que la duración total es la suma.
+export async function resolveServices(ids, { includeInactive = false } = {}) {
+  if (!ids.length) return { error: "Elige al menos un servicio." };
+  const rows = await prisma.service.findMany({ where: { id: { in: ids } } });
+  const byId = new Map(rows.map((s) => [s.id, s]));
+  const services = ids.map((id) => byId.get(id));
+  if (services.some((s) => !s || (!includeInactive && !s.active))) return { error: "Uno de los servicios ya no está disponible." };
+  return {
+    services,
+    durationMin: services.reduce((t, s) => t + s.durationMin, 0),
+    price: services.reduce((t, s) => t + s.price, 0),
+    name: services.map((s) => s.name).join(" + "),
+    items: services.map((s) => ({ id: s.id, name: s.name, price: s.price, durationMin: s.durationMin })),
+  };
+}
+
+// Servicios de una cita guardada (las citas anteriores a esta función solo tienen serviceId)
+export function appointmentItems(a) {
+  if (Array.isArray(a.items) && a.items.length) return a.items;
+  return [{ id: a.serviceId, name: a.serviceName, price: a.price, durationMin: Math.round((a.end - a.start) / 60000) }];
+}
+
 // Crea una cita. Si admin = true no aplica anticipación mínima ni horarios de atención (solo evita choques).
 // En línea (admin = false) exige aceptar los Términos y guarda la prueba de aceptación.
 export async function createAppointment({
-  serviceId,
+  serviceIds,
+  serviceId, // compatibilidad: un solo servicio
   date,
   min,
   name,
@@ -23,21 +60,19 @@ export async function createAppointment({
   notes = String(notes || "").trim().slice(0, 300);
   phone = normalizePhone(phone);
   min = Number(min);
-  serviceId = Number(serviceId);
 
   if (name.length < 2) return { error: "Escribe tu nombre." };
   if (phone.length < 10 || phone.length > 15) return { error: "Escribe un celular válido." };
   if (!isDateStr(date) || !Number.isInteger(min) || min < 0 || min >= 1440) return { error: "Fecha u hora inválida." };
   if (!admin && acceptTerms !== true) return { error: "Debes aceptar los Términos y condiciones para reservar." };
 
-  const service = await prisma.service.findUnique({ where: { id: serviceId } });
-  if (!service || (!admin && !service.active)) return { error: "Servicio no disponible." };
+  const sel = await resolveServices(parseServiceIds(serviceIds ?? serviceId), { includeInactive: admin });
+  if (sel.error) return { error: sel.error };
 
   const ctx = await loadContext(date, date);
   const today = todayStr();
   if (!admin) {
     if (date > addDays(today, ctx.settings.maxAdvanceDays)) return { error: "Esa fecha aún no está disponible." };
-    let appts = ctx.appts;
     if (rescheduleToken) {
       const old = await prisma.appointment.findUnique({ where: { token: String(rescheduleToken) } });
       if (!old || !["PENDING", "CONFIRMED"].includes(old.status)) return { error: "Esta cita ya no se puede reprogramar." };
@@ -45,20 +80,20 @@ export async function createAppointment({
       if ((old.start.getTime() - Date.now()) / 3600000 < ctx.settings.cancelLimitHrs) {
         return { error: `Solo puedes reprogramar con ${ctx.settings.cancelLimitHrs} horas de anticipación. Escríbenos por WhatsApp.` };
       }
-      appts = appts.filter((a) => a.start.getTime() !== old.start.getTime() || a.end.getTime() !== old.end.getTime());
-      ctx.appts = appts;
+      // La cita que se va a reprogramar no debe bloquear su propio horario
+      ctx.appts = ctx.appts.filter((a) => a.start.getTime() !== old.start.getTime() || a.end.getTime() !== old.end.getTime());
     }
-    if (!slotsForDate(ctx, date, service.durationMin).includes(min)) {
+    if (!slotsForDate(ctx, date, sel.durationMin).includes(min)) {
       return { error: "Ese horario ya no está disponible. Elige otro." };
     }
   } else {
     const s = toDate(date, min);
-    const e = toDate(date, min + service.durationMin);
+    const e = toDate(date, min + sel.durationMin);
     if (ctx.appts.some((a) => s < a.end && e > a.start)) return { error: "Ya hay una cita en ese horario." };
   }
 
   const start = toDate(date, min);
-  const end = toDate(date, min + service.durationMin);
+  const end = toDate(date, min + sel.durationMin);
   const token = randomBytes(12).toString("hex");
 
   const appt = await prisma.$transaction(async (tx) => {
@@ -71,9 +106,10 @@ export async function createAppointment({
     return tx.appointment.create({
       data: {
         token,
-        serviceId: service.id,
-        serviceName: service.name,
-        price: service.price,
+        serviceId: sel.services[0].id,
+        serviceName: sel.name.slice(0, 300),
+        price: sel.price,
+        items: sel.items,
         start,
         end,
         clientName: name,

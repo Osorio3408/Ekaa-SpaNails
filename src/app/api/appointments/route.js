@@ -10,7 +10,7 @@ export async function POST(req) {
   }
   if (body.website) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 }); // honeypot
   const res = await createAppointment({
-    serviceId: body.serviceId,
+    serviceIds: body.serviceIds ?? body.serviceId,
     date: body.date,
     min: body.min,
     name: body.name,
