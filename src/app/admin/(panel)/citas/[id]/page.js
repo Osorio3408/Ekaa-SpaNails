@@ -27,6 +27,7 @@ export default async function EditAppointmentPage({ params }) {
       <p className="mt-1 text-sm text-ink/60">
         Cambia los servicios, la fecha, la hora o los datos de la clienta. Se revisa contra la agenda al guardar.
         {a.discount > 0 && " Si cambias los servicios, el descuento del cupón se mantiene."}
+        {Array.isArray(a.charges) && a.charges.length > 0 && " Los cobros adicionales también se mantienen; se agregan o quitan desde la tarjeta de la cita en la agenda."}
       </p>
       <ManualForm
         services={services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, isExtra: s.isExtra, active: s.active }))}

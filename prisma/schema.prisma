@@ -180,6 +180,9 @@ model Appointment {
   couponCode      String    @default("")
   discount        Int       @default(0)
   referredBy      String    @default("") // celular de la clienta que la refirió
+  // Cobros adicionales hechos durante la cita (pegar uñas, decoración extra…): [{ id, label, amount }]
+  // `price` ya los incluye: price = servicios − descuento + cobros adicionales.
+  charges         Json      @default("[]")
 
   @@index([start])
   @@index([phone])

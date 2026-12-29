@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/auth";
 import { addDays, isDateStr, localParts, toDate, todayStr } from "@/lib/time";
-import { appointmentItems } from "@/lib/booking";
+import { appointmentCharges, appointmentItems, chargesTotal } from "@/lib/booking";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export async function GET(req) {
       where: { start: { gte: toDate(desde, 0), lt: toDate(addDays(hasta, 1), 0) } },
       orderBy: { start: "asc" },
     });
-    const rows = [["Fecha", "Hora", "Clienta", "Celular", "Servicios", "Duración (min)", "Valor", "Descuento", "Cupón", "Abono", "Estado", "Origen"]];
+    const rows = [["Fecha", "Hora", "Clienta", "Celular", "Servicios", "Duración (min)", "Valor total", "Descuento", "Cupón", "Cobros adicionales", "Detalle adicionales", "Abono", "Estado", "Origen"]];
     for (const a of appts) {
       const p = localParts(a.start);
       rows.push([
@@ -44,6 +44,8 @@ export async function GET(req) {
         a.price,
         a.discount,
         a.couponCode,
+        chargesTotal(a),
+        appointmentCharges(a).map((c) => `${c.label} (${c.amount})`).join(" | "),
         a.depositReceived ? a.depositAmount : 0,
         STATUS[a.status] || a.status,
         a.termsAcceptedAt ? "En línea" : "Panel",

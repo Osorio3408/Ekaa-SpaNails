@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { createSession, destroySession, requireAdmin, revokeAllSessions } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { createAppointment, updateAppointment } from "@/lib/booking";
+import { appointmentCharges, createAppointment, updateAppointment } from "@/lib/booking";
 import { anonymizeClient, ensureProfile } from "@/lib/clients";
 import { normalizeCode } from "@/lib/coupons";
 import { hhmmToMin, isDateStr, todayStr } from "@/lib/time";
@@ -125,6 +125,44 @@ export async function registerDeposit(fd) {
     if (a?.status === "PENDING") Object.assign(data, { status: "CONFIRMED", confirmedAt: new Date() });
   }
   await prisma.appointment.update({ where: { id }, data });
+  refresh();
+}
+
+// Cobros adicionales dentro de una cita (por ejemplo, pegar dos uñas). Se suman al valor de la cita,
+// así cuentan en el saldo, en Análisis, en la ficha de la clienta y en la exportación.
+// Un valor negativo sirve como ajuste o rebaja.
+export async function addCharge(_prev, fd) {
+  await requireAdmin();
+  const id = int(fd, "id");
+  const label = str(fd, "label").slice(0, 80);
+  const amount = Math.round(Number(String(fd.get("amount") ?? "").replace(/[^\d-]/g, "")));
+  if (!label) return { error: "Escribe qué se cobró (por ejemplo, “Pegar 2 uñas”)." };
+  if (!Number.isFinite(amount) || amount === 0) return { error: "Escribe el valor del cobro." };
+  if (Math.abs(amount) > 5000000) return { error: "El valor es demasiado alto." };
+  const a = await prisma.appointment.findUnique({ where: { id }, select: { price: true, charges: true } });
+  if (!a) return { error: "La cita no existe." };
+  const charges = appointmentCharges(a);
+  if (charges.length >= 20) return { error: "Máximo 20 cobros por cita." };
+  if (a.price + amount < 0) return { error: "El ajuste deja la cita con valor negativo." };
+  charges.push({ id: Math.random().toString(36).slice(2, 10), label, amount, at: new Date().toISOString() });
+  await prisma.appointment.update({ where: { id }, data: { charges, price: a.price + amount } });
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteCharge(fd) {
+  await requireAdmin();
+  const id = int(fd, "id");
+  const chargeId = str(fd, "chargeId");
+  const a = await prisma.appointment.findUnique({ where: { id }, select: { price: true, charges: true } });
+  if (!a) return;
+  const charges = appointmentCharges(a);
+  const gone = charges.find((c) => c.id === chargeId);
+  if (!gone) return;
+  await prisma.appointment.update({
+    where: { id },
+    data: { charges: charges.filter((c) => c.id !== chargeId), price: Math.max(0, a.price - gone.amount) },
+  });
   refresh();
 }
 

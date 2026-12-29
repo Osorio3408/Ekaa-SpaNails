@@ -316,8 +316,8 @@ export default async function AnalyticsPage({ searchParams }) {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         {/* Abonos y descuentos */}
-        <Section title="Abonos y descuentos" subtitle="Abonos registrados en las citas del periodo">
-          <div className="grid grid-cols-3 gap-2 text-center">
+        <Section title="Abonos, descuentos y adicionales" subtitle="Abonos registrados y cobros hechos durante las citas del periodo">
+          <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
             <div className="rounded-2xl bg-emerald-50 p-3">
               <p className="whitespace-nowrap font-serif text-lg">{compact(s.deposits.received)}</p>
               <p className="text-[11px] text-ink/60">{s.deposits.count} abono(s)</p>
@@ -329,6 +329,10 @@ export default async function AnalyticsPage({ searchParams }) {
             <div className="rounded-2xl bg-gold/10 p-3">
               <p className="whitespace-nowrap font-serif text-lg">{compact(s.discounts)}</p>
               <p className="text-[11px] text-ink/60">en cupones</p>
+            </div>
+            <div className="rounded-2xl bg-primary/10 p-3">
+              <p className="whitespace-nowrap font-serif text-lg">{compact(s.extraCharges)}</p>
+              <p className="text-[11px] text-ink/60">en cobros adicionales</p>
             </div>
           </div>
         </Section>

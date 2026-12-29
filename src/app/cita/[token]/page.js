@@ -4,7 +4,7 @@ import { cache } from "react";
 import { CalendarPlus, Check, Clock, Gift, MapPin, MessageCircle, Pencil, RotateCcw, User, Wallet } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { darkLogo, getSettings, waLink } from "@/lib/settings";
-import { appointmentItems } from "@/lib/booking";
+import { appointmentCharges, appointmentItems } from "@/lib/booking";
 import { formatDateLong, formatDuration, formatMoney, formatTime, localParts } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import CancelButton from "./CancelButton";
@@ -55,6 +55,7 @@ export default async function CitaPage({ params, searchParams }) {
   const [label, cls] = STATUS[a.status] || STATUS.PENDING;
   const isNew = !!searchParams?.nueva;
   const items = appointmentItems(a);
+  const charges = appointmentCharges(a);
   const canReschedule = (a.rescheduleCount ?? 0) < (s.maxReschedules ?? 1);
   const payLines = (s.payInfo || "").split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -123,9 +124,22 @@ export default async function CitaPage({ params, searchParams }) {
           </li>
           <li className="flex items-start gap-3">
             <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <span>
+            <span className="min-w-0 flex-1">
               {formatMoney(a.price)}
-              {items.length > 1 && <span className="text-ink/60"> en total</span>}
+              {(items.length > 1 || charges.length > 0) && <span className="text-ink/60"> en total</span>}
+              {charges.length > 0 && (
+                <span className="mt-1 block space-y-0.5 text-xs text-ink/60">
+                  {charges.map((c) => (
+                    <span key={c.id} className="flex justify-between gap-3">
+                      <span>{c.label}</span>
+                      <span>
+                        {c.amount < 0 ? "−" : "+"}
+                        {formatMoney(Math.abs(c.amount))}
+                      </span>
+                    </span>
+                  ))}
+                </span>
+              )}
             </span>
           </li>
           <li className="flex items-start gap-3">

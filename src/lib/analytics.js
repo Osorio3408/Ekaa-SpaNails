@@ -1,7 +1,7 @@
 // Cálculos del panel de análisis. Todo en hora de Colombia (UTC-5).
 import { prisma } from "./db";
 import { loadContext, workMinutes } from "./availability";
-import { appointmentItems } from "./booking";
+import { appointmentItems, chargesTotal } from "./booking";
 import { addDays, localParts, toDate, todayStr } from "./time";
 
 export const PERIODS = {
@@ -88,6 +88,8 @@ export async function computeStats(key) {
     count: appts.filter((a) => a.depositReceived).length,
   };
   const discounts = appts.filter((a) => a.status !== "CANCELLED").reduce((t, a) => t + (a.discount || 0), 0);
+  // Cobros adicionales de las citas realizadas (ya incluidos en los ingresos)
+  const extraCharges = appts.filter((a) => a.status === "DONE").reduce((t, a) => t + Math.max(0, chargesTotal(a)), 0);
 
   // ---- Ocupación: minutos agendados / minutos en que se atiende (hasta hoy) ----
   const occTo = r.to < today ? r.to : today;
@@ -227,6 +229,7 @@ export async function computeStats(key) {
     otherIncome,
     deposits,
     discounts,
+    extraCharges,
     occupancy,
     bookedMin,
     workMin,

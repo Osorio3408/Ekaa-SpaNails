@@ -49,6 +49,12 @@ export function appointmentItems(a) {
   return [{ id: a.serviceId, name: a.serviceName, price: a.price, durationMin: Math.round((a.end - a.start) / 60000) }];
 }
 
+// Cobros adicionales de una cita (pegar uñas, decoración extra…). Ya están sumados en `price`.
+export function appointmentCharges(a) {
+  return Array.isArray(a?.charges) ? a.charges.filter((c) => c && typeof c.amount === "number") : [];
+}
+export const chargesTotal = (a) => appointmentCharges(a).reduce((t, c) => t + c.amount, 0);
+
 // Dentro de una transacción: bloquea la agenda de ese día (dos reservas al mismo tiempo esperan una a la otra)
 // y vuelve a revisar que no haya otra cita en ese horario. Así nunca se cruzan dos citas.
 async function lockAndCheck(tx, date, start, end, buffer, excludeId) {
@@ -260,7 +266,8 @@ export async function updateAppointment({ id, serviceIds, date, min, name, phone
           serviceId: sel.services[0].id,
           serviceName: sel.name.slice(0, 300),
           items: sel.items,
-          price: sameServices ? current.price : Math.max(0, sel.price - current.discount),
+          // Los cobros adicionales se conservan al cambiar los servicios
+          price: sameServices ? current.price : Math.max(0, Math.max(0, sel.price - current.discount) + chargesTotal(current)),
           start,
           end,
           clientName: name,

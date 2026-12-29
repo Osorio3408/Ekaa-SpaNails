@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { Clock3, FileImage, Gift, Image as ImageIcon, Pencil, Send, Tag, Wallet } from "lucide-react";
+import { Clock3, FileImage, Gift, Image as ImageIcon, Pencil, Send, Tag, Wallet, X } from "lucide-react";
 import { waLink } from "@/lib/settings";
 import { formatDateLong, formatDuration, formatMoney, formatTime, localParts } from "@/lib/time";
 import { canReview } from "@/lib/reviews";
-import { markTermsSent, registerDeposit, setStatus } from "../../actions";
+import { deleteCharge, markTermsSent, registerDeposit, setStatus } from "../../actions";
+import { appointmentCharges, chargesTotal } from "@/lib/booking";
+import ChargeForm from "./ChargeForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/submit-button";
@@ -49,6 +51,8 @@ export function AppointmentCard({ a, s, review, visitsDone = 0, base = "" }) {
   const when = `${formatDateLong(p.dateStr).toLowerCase()} a las ${formatTime(p.min)}`;
   const expiry = expiryInfo(a, s);
   const balance = Math.max(0, a.price - (a.depositReceived ? a.depositAmount : 0));
+  const charges = appointmentCharges(a);
+  const extra = chargesTotal(a);
   const loyalty = s.loyaltyEvery > 0 && open && (visitsDone + 1) % s.loyaltyEvery === 0;
 
   return (
@@ -92,6 +96,41 @@ export function AppointmentCard({ a, s, review, visitsDone = 0, base = "" }) {
         {a.rescheduleCount > 0 && <span className="chip bg-ink/5 text-ink/60">Reprogramada {a.rescheduleCount} vez</span>}
         {a.cancelReason && a.status === "CANCELLED" && <span className="chip bg-red-50 text-red-700">{a.cancelReason}</span>}
       </div>
+
+      {/* Cobros adicionales durante la cita y total */}
+      {a.status !== "CANCELLED" && (
+        <div className="rounded-2xl bg-white p-3 text-sm ring-1 ring-primary/10">
+          {charges.length > 0 && (
+            <ul className="mb-2 space-y-1">
+              <li className="flex justify-between gap-2 text-ink/60">
+                <span>Servicios{a.discount > 0 ? " (con descuento)" : ""}</span>
+                <span>{formatMoney(a.price - extra)}</span>
+              </li>
+              {charges.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate">{c.label}</span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {c.amount < 0 ? "−" : "+"}
+                    {formatMoney(Math.abs(c.amount))}
+                    <form action={deleteCharge}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="hidden" name="chargeId" value={c.id} />
+                      <button type="submit" aria-label={`Quitar ${c.label}`} className="rounded-full p-1 text-ink/40 hover:bg-red-50 hover:text-red-600">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </form>
+                  </span>
+                </li>
+              ))}
+              <li className="flex justify-between gap-2 border-t border-primary/10 pt-1 font-semibold">
+                <span>Total</span>
+                <span className="text-primary">{formatMoney(a.price)}</span>
+              </li>
+            </ul>
+          )}
+          <ChargeForm id={a.id} />
+        </div>
+      )}
 
       {/* Abono */}
       {(open || a.depositReceived) && (
