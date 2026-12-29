@@ -1,7 +1,13 @@
+import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/auth";
 import { darkLogo, getSettings } from "@/lib/settings";
 import NavBar from "./NavLink";
 
+export const dynamic = "force-dynamic";
+
 export default async function PanelLayout({ children }) {
+  // Verificación en el servidor (además del middleware): sesión válida y no cerrada desde otro dispositivo
+  if (!(await isAdmin())) redirect("/admin/login");
   const s = await getSettings();
   return (
     <div className="min-h-screen md:flex">
