@@ -1,7 +1,7 @@
 // Pruebas de la lógica de la agenda (sin base de datos): npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { conflictAt, slotsForDate, slotsForSelection, withoutAppointment, workMinutes, dayStatus } from "../src/lib/availability.js";
+import { HARD_CONFLICTS, conflictAt, slotsForDate, slotsForSelection, withoutAppointment, workMinutes, dayStatus } from "../src/lib/availability.js";
 import { holidayMap } from "../src/lib/holidays.js";
 import { isDateStr, toDate, weekdayOf } from "../src/lib/time.js";
 
@@ -46,6 +46,36 @@ test("bloqueo 12–14 + cita 11–12: un servicio de 2 h 30 min no se cruza con 
   assert.equal(conflictAt(c, MON, H(14), 150), null);
 });
 
+test("caso real: cita 9–10, bloqueo 11–13 y cita a la 1 p. m.: a las 10 solo cabe 1 hora", () => {
+  const c = ctx({
+    appts: [appt(1, MON, H(9), H(10)), appt(2, MON, H(13), H(14))],
+    closures: [{ startDate: MON, endDate: MON, startMin: H(11), endMin: H(13), reason: "Bloqueo" }],
+  });
+  assert.equal(conflictAt(c, MON, H(10), 60), null); // un servicio de 1 h: 10–11, cabe
+  for (const dur of [75, 90, 135, 150]) {
+    const r = conflictAt(c, MON, H(10), dur); // dos o más servicios: pasan de las 11
+    assert.ok(r && HARD_CONFLICTS.includes(r.kind), `${dur} min a las 10 debe chocar`);
+    assert.equal(r.kind, "block");
+    assert.ok(!slotsForDate(c, MON, dur, { ignoreNotice: true }).includes(H(10)));
+  }
+  // Con 2 h 15 min solo hay horas desde las 2 p. m.
+  assert.deepEqual(slotsForDate(c, MON, 135, { ignoreNotice: true }), [H(14), H(14, 30), H(15), H(15, 30)]);
+});
+
+test("el descanso de almuerzo no se puede ocupar con varios servicios", () => {
+  const c = ctx({ breaks: [{ weekday: null, start: "12:30", end: "13:30", label: "Almuerzo" }] });
+  assert.equal(conflictAt(c, MON, H(10), 135), null); // 10:00–12:15, termina antes del almuerzo
+  assert.equal(conflictAt(c, MON, H(10), 165).kind, "break"); // 10:00–12:45, lo invade
+  assert.equal(conflictAt(c, MON, H(11), 120).kind, "break");
+  assert.ok(HARD_CONFLICTS.includes("break") && HARD_CONFLICTS.includes("block") && HARD_CONFLICTS.includes("appointment"));
+});
+
+test("un bloqueo de día completo cuenta como bloqueo (no se puede forzar)", () => {
+  const c = ctx({ closures: [{ startDate: MON, endDate: MON, startMin: null, endMin: null, reason: "Vacaciones" }] });
+  assert.equal(conflictAt(c, MON, H(10), 60).kind, "block");
+  assert.equal(conflictAt(ctx(), "2027-03-07", H(10), 60).kind, "closed"); // domingo libre: sí se puede confirmar
+});
+
 test("los descansos se respetan", () => {
   const c = ctx({ breaks: [{ weekday: null, start: "13:00", end: "14:00", label: "Almuerzo" }] });
   assert.equal(conflictAt(c, MON, H(12, 30), 60).kind, "break");
@@ -85,6 +115,7 @@ test("festivos cerrados salvo que se abran", () => {
 test("bloqueo de día completo y días cerrados", () => {
   const c = ctx({ closures: [{ startDate: MON, endDate: MON, startMin: null, endMin: null, reason: "Vacaciones" }] });
   assert.equal(dayStatus(c, MON).open, false);
+  assert.equal(dayStatus(c, MON).kind, "block");
   assert.deepEqual(slotsForDate(c, MON, 60, { ignoreNotice: true }), []);
   assert.equal(dayStatus(ctx(), "2027-03-07").open, false); // domingo
 });

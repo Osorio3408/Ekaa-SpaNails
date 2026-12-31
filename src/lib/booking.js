@@ -1,6 +1,6 @@
 import { randomBytes } from "crypto";
 import { prisma } from "./db";
-import { conflictAt, loadContext, slotsForSelection, withoutAppointment } from "./availability";
+import { HARD_CONFLICTS, OCCUPYING, conflictAt, freeStarts, loadContext, slotsForSelection, withoutAppointment } from "./availability";
 import { isDateStr, localParts, toDate, todayStr, addDays } from "./time";
 import { normalizePhone } from "./settings";
 import { TERMS_VERSION } from "./legal";
@@ -63,7 +63,7 @@ async function lockAndCheck(tx, date, start, end, buffer, excludeId) {
   const bufMs = buffer * 60000;
   const clash = await tx.appointment.findFirst({
     where: {
-      status: { in: ["PENDING", "CONFIRMED"] },
+      status: { in: OCCUPYING },
       start: { lt: new Date(end.getTime() + bufMs) },
       end: { gt: new Date(start.getTime() - bufMs) },
       ...(excludeId ? { id: { not: excludeId } } : {}),
@@ -71,6 +71,22 @@ async function lockAndCheck(tx, date, start, end, buffer, excludeId) {
     select: { id: true },
   });
   if (clash) throw new SlotTaken();
+}
+
+// Respuesta cuando la cita completa se cruza con otra cita, un bloqueo o un descanso:
+// explica el motivo y sugiere las horas de ese día en que sí caben esos servicios.
+function hardStop(c, ctx, date, sel) {
+  const suggestions = freeStarts(ctx, date, sel);
+  const hint =
+    c.kind === "appointment"
+      ? "Elige otra hora."
+      : c.kind === "break"
+      ? "Tus descansos no se pueden ocupar. Elige otra hora o cambia el descanso en Horario."
+      : "Los bloqueos no se pueden ocupar. Elige otra hora o quita el bloqueo en Horario.";
+  return {
+    error: `${c.message} ${hint}${suggestions.length ? "" : " Ese día no hay ninguna hora en la que quepan estos servicios juntos."}`,
+    suggestions,
+  };
 }
 
 function validateBasics({ name, phone, date, min }) {
@@ -152,10 +168,11 @@ export async function createAppointment({
       };
     }
   } else {
-    // Panel: cruzar otra cita nunca se permite; atender fuera del horario, en un descanso o en un bloqueo solo con confirmación.
+    // Panel: cruzar otra cita, un bloqueo o un descanso NUNCA se permite (la cita completa, con la suma
+    // de todos los servicios). Atender fuera del horario o en un día libre solo con confirmación.
     const c = conflictAt(ctx, date, min, sel.durationMin, sel.services);
-    if (c?.kind === "appointment") return { error: `${c.message} Elige otra hora.` };
-    if (c && !force) return { error: c.message, needsForce: true };
+    if (c && HARD_CONFLICTS.includes(c.kind)) return hardStop(c, ctx, date, sel);
+    if (c && !force) return { error: c.message, needsForce: true, suggestions: freeStarts(ctx, date, sel) };
   }
 
   // Cupón (solo en línea). Al reprogramar, la cita conserva el cupón y el descuento que ya tenía.
@@ -299,8 +316,8 @@ export async function updateAppointment({ id, serviceIds, date, min, name, phone
   if (sel.error) return { error: sel.error };
   const ctx = withoutAppointment(await loadContext(date, date), id);
   const c = conflictAt(ctx, date, min, sel.durationMin, sel.services);
-  if (c?.kind === "appointment") return { error: `${c.message} Elige otra hora.` };
-  if (c && !force) return { error: c.message, needsForce: true };
+  if (c && HARD_CONFLICTS.includes(c.kind)) return hardStop(c, ctx, date, sel);
+  if (c && !force) return { error: c.message, needsForce: true, suggestions: freeStarts(ctx, date, sel) };
 
   const start = toDate(date, min);
   const end = toDate(date, min + sel.durationMin);

@@ -183,7 +183,7 @@ export async function createManualAppointment(_prev, fd) {
     admin: true,
     force: on(fd, "force"),
   });
-  if (res.error) return { error: res.error, needsForce: !!res.needsForce };
+  if (res.error) return { error: res.error, needsForce: !!res.needsForce, suggestions: res.suggestions || [], nonce: Date.now() };
   refresh();
   redirect(`/admin?fecha=${date}#cita-${res.appointment.id}`);
 }
@@ -203,7 +203,7 @@ export async function editAppointment(_prev, fd) {
     notes: str(fd, "notes"),
     force: on(fd, "force"),
   });
-  if (res.error) return { error: res.error, needsForce: !!res.needsForce };
+  if (res.error) return { error: res.error, needsForce: !!res.needsForce, suggestions: res.suggestions || [], nonce: Date.now() };
   refresh();
   redirect(`/admin?fecha=${date}#cita-${res.appointment.id}`);
 }

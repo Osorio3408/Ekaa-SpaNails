@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFormState } from "react-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +23,30 @@ export default function ManualForm({ services, action, initial = {}, submitLabel
   const [phone, setPhone] = useState(initial.phone || "");
   const [ids, setIds] = useState(initial.serviceIds || []);
   const [time, setTime] = useState(initial.time || "09:00");
+  const [date, setDate] = useState(initial.date || "");
+  const [free, setFree] = useState(null); // horas en que caben los servicios elegidos ese día
+  const [freeBusy, setFreeBusy] = useState(false);
+
+  // Cada vez que cambian los servicios o el día, se consultan las horas en que caben TODOS seguidos
+  // (sin cruzar otras citas, bloqueos ni descansos). Así sabes qué ofrecerle a la clienta.
+  useEffect(() => {
+    if (!ids.length || !date) return setFree(null);
+    const ctrl = new AbortController();
+    setFreeBusy(true);
+    const q = new URLSearchParams({ fecha: date, serviceIds: ids.join(",") });
+    if (initial.id) q.set("excluir", String(initial.id));
+    fetch(`/api/admin/horas?${q}`, { signal: ctrl.signal, cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setFree(Array.isArray(d.starts) ? d.starts : null))
+      .catch(() => {})
+      .finally(() => setFreeBusy(false));
+    return () => ctrl.abort();
+  }, [ids.join(","), date, initial.id]);
+
+  // Si el servidor rechazó la hora, trae sus sugerencias
+  useEffect(() => {
+    if (state?.suggestions) setFree(state.suggestions);
+  }, [state?.nonce]);
   const total = ids.reduce((t, id) => t + (services.find((s) => s.id === id)?.durationMin || 0), 0);
   const [hh, mm] = time.split(":").map(Number);
   const startMin = Number.isFinite(hh) ? hh * 60 + (mm || 0) : null;
@@ -66,7 +90,7 @@ export default function ManualForm({ services, action, initial = {}, submitLabel
       <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
         <div>
           <Label>Fecha</Label>
-          <Input type="date" name="date" defaultValue={initial.date} required />
+          <Input type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </div>
         <div>
           <Label>Hora</Label>
@@ -74,10 +98,44 @@ export default function ManualForm({ services, action, initial = {}, submitLabel
         </div>
       </div>
       {ids.length > 0 && startMin != null && (
-        <p className="-mt-2 rounded-2xl bg-primary/5 px-4 py-2.5 text-sm text-ink/70">
-          La cita iría de <span className="font-semibold text-ink">{clock(startMin)}</span> a{" "}
-          <span className="font-semibold text-ink">{clock(startMin + total)}</span> ({fmtDur(total)}). Se revisa contra la agenda al guardar.
+        <p
+          className={`-mt-2 rounded-2xl px-4 py-2.5 text-sm ${
+            free && !free.includes(startMin) ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "bg-primary/5 text-ink/70"
+          }`}
+        >
+          La cita iría de <span className="font-semibold">{clock(startMin)}</span> a <span className="font-semibold">{clock(startMin + total)}</span> (
+          {fmtDur(total)}).{" "}
+          {free && !free.includes(startMin)
+            ? "A esa hora no caben estos servicios juntos: se cruzaría con otra cita, un bloqueo, un descanso o el cierre. Elige una de las horas libres."
+            : free
+            ? "Esa hora está libre ✓"
+            : "Se revisa contra la agenda al guardar."}
         </p>
+      )}
+      {ids.length > 0 && date && (
+        <div className="-mt-1">
+          <p className="mb-1.5 text-xs font-semibold text-ink/70">
+            {freeBusy ? "Buscando horas libres…" : free?.length ? `Horas en que caben estos servicios (${fmtDur(total)}):` : free ? "Ese día no hay ninguna hora en la que quepan estos servicios juntos." : ""}
+          </p>
+          {free?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {free.map((m) => {
+                const hhmm = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+                const on = startMin === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setTime(hhmm)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${on ? "bg-primary text-white ring-primary" : "bg-white text-primary ring-primary/30"}`}
+                  >
+                    {clock(m)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
       <div>
         <Label>Nombre</Label>
@@ -121,7 +179,9 @@ export default function ManualForm({ services, action, initial = {}, submitLabel
               <input type="checkbox" name="force" className="mt-0.5 h-5 w-5 shrink-0 accent-primary" />
               <span>
                 <span className="font-semibold">Agendar de todas formas</span>
-                <span className="block text-xs text-ink/60">Solo si vas a atender en ese horario. Las citas que se cruzan con otra cita nunca se permiten.</span>
+                <span className="block text-xs text-ink/60">
+                  Solo para atender fuera de tu horario o en un día libre. Nunca se permite cruzar otra cita, un bloqueo ni un descanso.
+                </span>
               </span>
             </label>
           )}

@@ -4,6 +4,9 @@ import { releaseCoupon } from "./coupons";
 import { addDays, hhmmToMin, localParts, toDate, weekdayOf } from "./time";
 
 const ACTIVE = ["PENDING", "CONFIRMED"];
+// Citas que ocupan su horario en la agenda. "Realizada" también: si se marca antes de tiempo
+// (o por error en una cita futura) su horario NO debe quedar libre para otra reserva.
+export const OCCUPYING = ["PENDING", "CONFIRMED", "DONE"];
 
 // Términos, numeral 6: si el comprobante del abono no llega en `proofHours`, el horario se libera.
 // Solo aplica a reservas en línea (las del panel quedan confirmadas) y cuando el estudio pide abono.
@@ -39,7 +42,7 @@ export async function loadContext(fromStr, toStr) {
     prisma.holidayOverride.findMany(),
     prisma.appointment.findMany({
       where: {
-        status: { in: ACTIVE },
+        status: { in: OCCUPYING },
         start: { lt: toDate(addDays(toStr, 1), 0) },
         end: { gt: toDate(fromStr, 0) },
       },
@@ -67,13 +70,13 @@ export function withoutAppointment(ctx, id) {
 export function dayStatus(ctx, dateStr) {
   const wd = weekdayOf(dateStr);
   const day = ctx.workDays.find((w) => w.weekday === wd);
-  if (!day || !day.isOpen) return { open: false, reason: "Cerrado" };
+  if (!day || !day.isOpen) return { open: false, reason: "Cerrado", kind: "off" };
   const hol = ctx.holidays[dateStr];
   if (hol && ctx.settings.closeOnHolidays && !ctx.openHolidays.has(dateStr)) {
-    return { open: false, reason: `Festivo: ${hol}` };
+    return { open: false, reason: `Festivo: ${hol}`, kind: "holiday" };
   }
   const full = ctx.closures.find((c) => c.startDate <= dateStr && c.endDate >= dateStr && c.startMin == null);
-  if (full) return { open: false, reason: full.reason || "No disponible" };
+  if (full) return { open: false, reason: full.reason || "No disponible", kind: "block" };
   return { open: true, day };
 }
 
@@ -145,7 +148,11 @@ export function slotsForSelection(ctx, dateStr, sel, opts) {
 export function conflictAt(ctx, dateStr, startMin, durationMin, services = []) {
   const endMin = startMin + durationMin;
   const st = dayStatus(ctx, dateStr);
-  if (!st.open) return { kind: "closed", message: `Ese día no se atiende (${st.reason}).` };
+  if (!st.open) {
+    // Un bloqueo de día completo (vacaciones, cita médica…) es un bloqueo, no un simple día libre
+    if (st.kind === "block") return { kind: "block", message: `Ese día está bloqueado (${st.reason}).` };
+    return { kind: "closed", message: `Ese día no se atiende (${st.reason}).` };
+  }
 
   const dayStart = hhmmToMin(st.day.start);
   const dayEnd = hhmmToMin(st.day.end);
@@ -193,6 +200,17 @@ export function conflictAt(ctx, dateStr, startMin, durationMin, services = []) {
     }
   }
   return null;
+}
+
+// Cruces que NUNCA se permiten, ni desde el panel: otra cita, un bloqueo o un descanso.
+// (Atender fuera del horario, en un día libre o saltarse una regla de servicio sí se puede confirmar.)
+export const HARD_CONFLICTS = ["appointment", "block", "break"];
+
+// Horas de inicio en las que sí caben estos servicios ese día (para sugerirlas).
+// Desde el panel no aplica la anticipación mínima, pero hoy no se sugieren horas que ya pasaron.
+export function freeStarts(ctx, dateStr, sel) {
+  const now = localParts(new Date());
+  return slotsForSelection(ctx, dateStr, sel, { ignoreNotice: true }).filter((t) => dateStr !== now.dateStr || t > now.min);
 }
 
 export function clock(min) {
